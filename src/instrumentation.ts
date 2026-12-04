@@ -1,6 +1,6 @@
 /**
  * Erros do servidor (páginas, rotas, ações e proxy) vão para o monitoramento da plataforma
- * (Painel Subrinho › Monitoramento), com alerta por e-mail para a equipe. Ver src/server/monitoring.ts.
+ * (Painel VPO › Monitoramento), com alerta por e-mail para a equipe. Ver src/server/monitoring.ts.
  */
 import type { Instrumentation } from "next";
 

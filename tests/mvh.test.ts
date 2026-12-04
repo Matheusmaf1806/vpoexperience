@@ -253,14 +253,14 @@ describe("Master Vacation Home — busca, casa e cotação", () => {
     expect(list.map((x) => x.productId)).toEqual(["398103"]);
     expect(sum(list[0].lines)).toBe("2795.30"); // e não 300 × 7 do display_nightly_rate
     expect(list[0]).toMatchObject({
-      title: "5 BD/ 4.5 BA/ Windsor Hills (398103)",
+      title: "Casa de 5 quartos em Windsor Hills",
       subtitle: "Casa · 5 quartos · 4½ banheiros · até 12 hóspedes",
       location: "Windsor Hills · Kissimmee, FL",
       destination: "Kissimmee",
       currency: "USD",
       imageUrl: "https://cdn.test/398103/main.jpg",
     });
-    expect(list[0].house).toEqual({ bedrooms: 5, bathrooms: 4.5, maxGuests: 12, privatePool: true });
+    expect(list[0].house).toEqual({ bedrooms: 5, bathrooms: 4.5, maxGuests: 12, privatePool: true, type: "Casa", community: "Windsor Hills", place: "Orlando", coordinates: { lat: 28.3349, lng: -81.5934 }, code: "398103" });
     // disponibilidade com datas e hóspedes, paginada; chave só no cabeçalho
     const avail = f.calls.filter((c) => c.path === "/api/v1/public/availability");
     expect(avail.map((c) => c.query.offset)).toEqual(["0", "2"]);
@@ -385,7 +385,7 @@ describe("Master Vacation Home — reserva", () => {
     pax: { adults: 4, children: 2 },
     serviceDate: STAY.checkIn,
     serviceEndDate: STAY.checkOut,
-    reference: "SUB1042-1",
+    reference: "VPO1042-1",
     maxCost: { currency: "USD" as const, amount: "2795.30" },
     ...o,
   });
@@ -395,10 +395,10 @@ describe("Master Vacation Home — reserva", () => {
     const a = make(f);
     expect(a.manualIssue).toBe(false);
     const r = await a.book(item(), { travelers: [{ name: "Ana Souza" }], holder, contact: { email: "ana@cliente.com" }, remark: "Berço" });
-    expect(r).toMatchObject({ bookingRef: "HMN34K5YF4", status: "CONFIRMED", payload: { reservationId: "900000123", correlationId: "corr-1", quotedTotal: "2795.30", supplierStatus: "SENT", idempotencyKey: "SUB1042-1" } });
+    expect(r).toMatchObject({ bookingRef: "HMN34K5YF4", status: "CONFIRMED", payload: { reservationId: "900000123", correlationId: "corr-1", quotedTotal: "2795.30", supplierStatus: "SENT", idempotencyKey: "VPO1042-1" } });
     const post = f.calls.find((c) => c.method === "POST")!;
-    expect(post.headers["Idempotency-Key"]).toBe("SUB1042-1");
-    expect(post.body).toEqual({ unit_id: 398103, arrival: "2027-01-10", departure: "2027-01-17", adults: 4, children: 2, guest_name: "Ana Souza", guest_email: "ana@cliente.com", notes: "Subrinho SUB1042-1 · Pedidos do hóspede: Berço" });
+    expect(post.headers["Idempotency-Key"]).toBe("VPO1042-1");
+    expect(post.body).toEqual({ unit_id: 398103, arrival: "2027-01-10", departure: "2027-01-17", adults: 4, children: 2, guest_name: "Ana Souza", guest_email: "ana@cliente.com", notes: "VPO VPO1042-1 · Pedidos do hóspede: Berço" });
   });
 
   it("nunca reserva acima do custo vendido nem sem e-mail do hóspede", async () => {
@@ -426,8 +426,8 @@ describe("Master Vacation Home — reserva", () => {
     await expect(a.book(item(), { travelers: [], holder })).rejects.toThrow("A Master recusou a reserva: Unit not available");
     await a.book(item(), { travelers: [], holder, retry: true }).catch(() => null);
     const keys = f.calls.filter((c) => c.method === "POST").map((c) => c.headers["Idempotency-Key"]);
-    expect(keys[0]).toBe("SUB1042-1");
-    expect(keys[1]).toMatch(/^SUB1042-1-/);
+    expect(keys[0]).toBe("VPO1042-1");
+    expect(keys[1]).toMatch(/^VPO1042-1-/);
   });
 
   it("chave sem write:bookings → erro técnico explicando; reserva manual por variável; sandbox bloqueada em produção", async () => {

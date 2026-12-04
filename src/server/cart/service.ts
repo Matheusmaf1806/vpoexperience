@@ -248,7 +248,7 @@ export async function findCouponForStore(tx: Tx, affiliateId: string, rawCode: s
     .select()
     .from(coupons)
     .where(and(eq(coupons.code, code), inArray(coupons.scopeKey, [affiliateId, "SUBRINHO"])));
-  // Cupom do próprio afiliado tem prioridade sobre um homônimo da Subrinho.
+  // Cupom do próprio afiliado tem prioridade sobre um homônimo da VPO.
   return rows.find((r) => r.scopeKey === affiliateId) ?? rows.find((r) => r.scopeKey === "SUBRINHO") ?? null;
 }
 

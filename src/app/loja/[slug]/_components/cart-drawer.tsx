@@ -135,10 +135,10 @@ export function CartDrawer({
         onClick={() => show(false)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="relative inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white transition hover:bg-ink-2"
+        className="relative inline-flex h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-semibold text-ink transition hover:bg-white/85"
       >
         <ShoppingBag className="h-4 w-4" aria-hidden />
-        <span className="hidden sm:inline">Carrinho</span>
+        <span className="hidden sm:inline">Reservas</span>
         {count > 0 && (
           <span key={count} className="pop grid h-6 min-w-6 place-items-center rounded-full bg-accent px-1.5 text-xs font-semibold text-accent-fg">
             {count}
@@ -154,7 +154,7 @@ export function CartDrawer({
         <aside
           role="dialog"
           aria-modal="true"
-          aria-label="Seu carrinho"
+          aria-label="Suas reservas"
           className={cn(
             "absolute inset-y-0 right-0 flex w-full max-w-[440px] flex-col bg-white shadow-[0_0_80px_-20px_rgba(0,0,0,0.45)] transition-transform duration-300 ease-out sm:inset-y-3 sm:right-3 sm:rounded-[2rem]",
             open ? "translate-x-0" : "translate-x-[105%]",
@@ -162,7 +162,7 @@ export function CartDrawer({
         >
           <header className="flex items-center justify-between gap-3 px-6 pb-4 pt-6">
             <div>
-              <h2 className="text-[1.6rem] font-semibold leading-none tracking-[-0.04em] text-ink">Seu carrinho</h2>
+              <h2 className="text-[1.6rem] font-light leading-none tracking-[-0.04em] text-ink">Suas reservas</h2>
               <p className="mt-1.5 text-[13px] text-muted">{n === 0 ? "Nenhum item ainda" : n === 1 ? "1 item" : `${n} itens`}</p>
             </div>
             <button ref={closeRef} type="button" onClick={() => setOpen(false)} className="grid h-11 w-11 place-items-center rounded-full bg-surface text-ink transition hover:bg-surface-2" aria-label="Fechar carrinho">
@@ -200,8 +200,8 @@ export function CartDrawer({
                 <span className="grid h-16 w-16 place-items-center rounded-full bg-surface text-ink">
                   <ShoppingBag className="h-7 w-7" aria-hidden />
                 </span>
-                <p className="mt-5 text-lg font-semibold text-ink">Seu carrinho está vazio</p>
-                <p className="mt-1 max-w-[16rem] text-[14px] text-muted">Monte a viagem inteira aqui: tudo no mesmo pagamento.</p>
+                <p className="mt-5 text-lg font-semibold text-ink">Nenhuma casa ainda</p>
+                <p className="mt-1 max-w-[16rem] text-[14px] text-muted">Escolha a casa e as datas: a reserva aparece aqui.</p>
                 <div className="mt-6 flex flex-wrap justify-center gap-2">
                   {categories.map((c) => (
                     <Link key={c.slug} href={`${base}/${c.slug}`} onClick={() => setOpen(false)} className="rounded-full bg-surface px-4 py-2 text-[13px] font-semibold text-ink transition hover:bg-surface-2">

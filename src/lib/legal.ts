@@ -1,7 +1,7 @@
 /**
  * Textos legais de cada loja (Termos de uso, Privacidade/LGPD e Cancelamento e reembolso), montados com
  * os dados da agência e da empresa da plataforma. São um ponto de partida sólido e em linguagem simples:
- * a agência e a Subrinho devem revisar com o jurídico antes de usar em produção (README).
+ * a agência e a VPO devem revisar com o jurídico antes de usar em produção (README).
  */
 export type LegalStore = {
   name: string;

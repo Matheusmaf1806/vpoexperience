@@ -1,4 +1,4 @@
-/** Afiliados — leituras do Painel Subrinho (com indicadores de vendas). */
+/** Afiliados — leituras do Painel VPO (com indicadores de vendas). */
 import { asc, desc, eq, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { affiliates, payouts } from "@/server/db/schema";

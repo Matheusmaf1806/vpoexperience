@@ -83,7 +83,7 @@ const sequences: [string, string, string][] = [
 ];
 
 const out = `-- ============================================================================
--- Subrinho — INSTALAR banco (tabelas + dados de exemplo)
+-- VPO — INSTALAR banco (tabelas + dados de exemplo)
 --
 -- Funciona em qualquer situação: banco vazio, tabelas já criadas pelo deploy,
 -- instalação pela metade ou já instalada. O que já existe é mantido.
@@ -93,7 +93,7 @@ const out = `-- ================================================================
 -- No final aparece uma tabela com a contagem (lojas, pedidos...).
 --
 -- Acessos de exemplo (TROQUE AS SENHAS antes de usar de verdade):
---   Painel Subrinho  /subrinho/login  admin@subrinho.com.br   / subrinho123
+--   Painel VPO  /subrinho/login  admin@subrinho.com.br   / subrinho123
 --   Painel Afiliado  /afiliado/login  ana@viagensdaana.com.br / afiliado123
 --   Loja             /loja/viagens-da-ana  maria@cliente.com.br / cliente123
 --

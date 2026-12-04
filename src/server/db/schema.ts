@@ -1,11 +1,11 @@
 /**
- * Schema do banco de dados da plataforma Subrinho.
+ * Schema do banco de dados da plataforma VPO.
  *
  * Convenções:
  * - Valores monetários em BRL: numeric(14,2). Custos em moeda do fornecedor: numeric(14,4).
  * - Percentuais (margens, taxas): numeric(7,4) em pontos percentuais (4.5 = 4,5%).
  * - Câmbio: numeric(12,6).
- * - Tudo que é vendido é "congelado" (snapshot) em orders/order_items: o Painel Subrinho
+ * - Tudo que é vendido é "congelado" (snapshot) em orders/order_items: o Painel VPO
  *   sempre consegue reconstruir a conta completa de cada item.
  */
 import { relations, sql } from "drizzle-orm";
@@ -81,7 +81,7 @@ export const payoutStatusEnum = pgEnum("payout_status", ["SCHEDULED", "PAID", "C
 
 // ───────────────────────────── Usuários ─────────────────────────────
 
-/** Usuário da Subrinho (equipe interna). */
+/** Usuário da VPO (equipe interna). */
 export const subrinhoUsers = pgTable("subrinho_users", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
@@ -136,7 +136,7 @@ export const affiliates = pgTable("affiliates", {
   heroImage2Url: text("hero_image2_url"),
   tagline: text("tagline"), // frase do rodapé
   instagram: text("instagram"),
-  /** Exibe "tecnologia Subrinho" na loja (decisão da Subrinho). */
+  /** Exibe "tecnologia VPO" na loja (decisão da VPO). */
   showPoweredBy: boolean("show_powered_by").notNull().default(true),
   // Dados bancários para repasse
   pixKey: text("pix_key"),
@@ -259,6 +259,26 @@ export const supplierCache = pgTable(
   (t) => [index("supplier_cache_expires_idx").on(t.expiresAt)],
 );
 
+/**
+ * Fotos das casas classificadas por ambiente (piscina, sala, quartos…) pelo script
+ * scripts/photo-rooms.ts (Vision do macOS). A Master só manda nomes de arquivo como legenda.
+ */
+export const housePhotos = pgTable(
+  "house_photos",
+  {
+    supplierCode: text("supplier_code").notNull(),
+    productId: text("product_id").notNull(),
+    /** [{ url, room }] na ordem da Master */
+    photos: jsonb("photos").notNull(),
+    /** Melhor foto de capa (piscina ou fachada) */
+    cover: text("cover"),
+    /** [{ caption, labels }] na mesma ordem de photos: rótulos do Vision, para reclassificar sem baixar de novo */
+    vision: jsonb("vision"),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.supplierCode, t.productId] })],
+);
+
 /** Histórico de câmbio. A cotação vigente é a mais recente por moeda. */
 export const fxRates = pgTable(
   "fx_rates",
@@ -289,7 +309,7 @@ export const holidays = pgTable("holidays", {
 /**
  * Regras de margem. A mais específica vence:
  * PRODUCT_OPTION > PRODUCT > SUPPLIER > CATEGORY > DEFAULT.
- * owner=SUBRINHO → margem da Subrinho (affiliateId null).
+ * owner=SUBRINHO → margem da VPO (affiliateId null).
  * owner=AFFILIATE → margem do afiliado (affiliateId obrigatório).
  */
 export const marginRules = pgTable(
@@ -428,7 +448,7 @@ export const coupons = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     code: text("code").notNull(), // sempre em MAIÚSCULAS
-    /** SUBRINHO desconta da margem Subrinho; AFFILIATE desconta da margem do afiliado. */
+    /** SUBRINHO desconta da margem VPO; AFFILIATE desconta da margem do afiliado. */
     issuer: couponIssuerEnum("issuer").notNull(),
     /** Afiliado dono do cupom (issuer=AFFILIATE) ou restrição de loja (issuer=SUBRINHO, opcional). */
     affiliateId: uuid("affiliate_id").references(() => affiliates.id),
@@ -540,7 +560,7 @@ export const orders = pgTable(
     totalInstallment: money("total_installment").notNull(), // preço PARCELADO final
     installmentFeePct: pct("installment_fee_pct").notNull(),
     amountCharged: money("amount_charged").notNull(),
-    subrinhoRevenue: money("subrinho_revenue").notNull(), // margem Subrinho − desconto Subrinho
+    subrinhoRevenue: money("subrinho_revenue").notNull(), // margem VPO − desconto VPO
     affiliateCommission: money("affiliate_commission").notNull(), // margem afiliado − desconto afiliado
     fxSnapshot: jsonb("fx_snapshot").$type<Record<string, { rate: string; source: string; fetchedAt: string }>>().notNull(),
     couponsSnapshot: jsonb("coupons_snapshot").$type<unknown[]>().notNull().default([]),
@@ -709,7 +729,7 @@ export const payoutProofs = pgTable("payout_proofs", {
 
 /**
  * Fila de e-mails: todo e-mail nasce aqui (dentro da mesma transação do evento) e é enviado logo depois
- * pelo provedor (Resend). Sem provedor configurado, fica "SKIPPED" e aparece no Painel Subrinho.
+ * pelo provedor (Resend). Sem provedor configurado, fica "SKIPPED" e aparece no Painel VPO.
  */
 export const emailOutbox = pgTable(
   "email_outbox",
@@ -848,7 +868,7 @@ export const alertState = pgTable("alert_state", {
 /**
  * Notas fiscais registradas na plataforma:
  *  - ORDER: nota do pedido para o cliente (o cliente baixa na página do pedido);
- *  - PAYOUT: nota da agência para a Subrinho pela comissão do repasse.
+ *  - PAYOUT: nota da agência para a VPO pela comissão do repasse.
  */
 export const invoices = pgTable(
   "invoices",

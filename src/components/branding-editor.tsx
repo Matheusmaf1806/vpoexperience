@@ -2,7 +2,7 @@
 
 /**
  * Editor de identidade (white-label) com prévia ao vivo da loja.
- * Usado no Painel do Afiliado (Minha loja) e no Painel Subrinho (detalhe do afiliado).
+ * Usado no Painel do Afiliado (Minha loja) e no Painel VPO (detalhe do afiliado).
  */
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AtSign, ImagePlus, Palette, Type, X } from "lucide-react";
@@ -292,10 +292,10 @@ export function BrandingEditor({
             {allowPoweredBy ? (
               <label className="mt-4 flex items-center gap-3 rounded-2xl bg-surface px-4 py-3.5 text-[15px] font-semibold">
                 <input type="checkbox" name="showPoweredBy" checked={powered} onChange={(e) => setPowered(e.target.checked)} className="h-5 w-5 accent-ink" />
-                Mostrar “tecnologia Subrinho” na loja
+                Mostrar “tecnologia VPO” na loja
               </label>
             ) : (
-              <p className="mt-4 text-xs text-muted">“Tecnologia Subrinho” na loja: {initial.showPoweredBy ? "exibido" : "oculto"} (definido pela Subrinho).</p>
+              <p className="mt-4 text-xs text-muted">“Tecnologia VPO” na loja: {initial.showPoweredBy ? "exibido" : "oculto"} (definido pela VPO).</p>
             )}
           </Section>
         </fieldset>
@@ -385,7 +385,7 @@ export function BrandingEditor({
             <p className="text-sm font-semibold leading-tight tracking-[-0.02em]">{tagline.trim() || DEFAULT_TAGLINE}</p>
             <div className="mt-3 flex items-end justify-between">
               <p className="text-[1.6rem] font-semibold leading-none tracking-[-0.05em]">{initial.name}</p>
-              {(allowPoweredBy ? powered : initial.showPoweredBy) && <p className="text-[9px] text-white/40">tecnologia Subrinho</p>}
+              {(allowPoweredBy ? powered : initial.showPoweredBy) && <p className="text-[9px] text-white/40">tecnologia VPO</p>}
             </div>
           </div>
         </div>

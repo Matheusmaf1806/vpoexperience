@@ -168,7 +168,7 @@ export class PaypalClient {
           {
             reference_id: o.orderId,
             custom_id: o.orderId,
-            invoice_id: `SUB${o.orderNumber}`,
+            invoice_id: `VPO${o.orderNumber}`,
             description: o.description.slice(0, 127),
             amount: { currency_code: "BRL", value: o.amount },
           },

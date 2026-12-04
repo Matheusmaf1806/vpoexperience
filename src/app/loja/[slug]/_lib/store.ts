@@ -1,4 +1,4 @@
-import { and, eq, or, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -7,7 +7,8 @@ import { affiliates, cartItems, carts } from "@/server/db/schema";
 import { storeViewer, type StoreViewer } from "@/server/auth/session";
 import type { CartActor } from "@/server/cart/service";
 import { loadPricingContext } from "@/server/pricing/context";
-import { classifyHost, domainConfig, STORE_HOST_HEADER } from "@/lib/store-domains";
+import { STORE_HOST_HEADER } from "@/lib/store-domains";
+import { VPO_SLUG } from "@/lib/vpo";
 import { storePublicUrl } from "@/server/store-links";
 
 export type Store = typeof affiliates.$inferSelect;
@@ -16,21 +17,9 @@ export type Store = typeof affiliates.$inferSelect;
  * Loja pela chave da rota: o slug (/loja/<slug>) ou o endereço com que ela foi aberta, que o proxy
  * põe no lugar do slug (viagensdaana.subrinho.com.br, viagensdaana.com.br…).
  */
-export const getStore = cache(async (key: string): Promise<Store> => {
-  const k = decodeURIComponent(key).toLowerCase();
-  let a: Store | undefined;
-  if (!k.includes(".")) {
-    [a] = await db.select().from(affiliates).where(eq(affiliates.slug, k));
-  } else {
-    const kind = classifyHost(k, domainConfig());
-    if (kind.kind === "subdomain") {
-      // subdomínio cadastrado; reserva: o slug (link antigo /loja/<slug> levado ao subdomínio)
-      const rows = await db.select().from(affiliates).where(or(eq(affiliates.subdomain, kind.subdomain), eq(affiliates.slug, kind.subdomain)));
-      a = rows.find((r) => r.subdomain === kind.subdomain) ?? rows[0];
-    } else if (kind.kind === "custom") {
-      [a] = await db.select().from(affiliates).where(eq(affiliates.customDomain, kind.host));
-    }
-  }
+export const getStore = cache(async (_key?: string): Promise<Store> => {
+  // Loja única: a chave da rota é sempre o slug da VPO (o proxy reescreve tudo para ela).
+  const [a] = await db.select().from(affiliates).where(eq(affiliates.slug, VPO_SLUG));
   if (!a || !a.active) notFound();
   return a;
 });
@@ -39,14 +28,13 @@ export const getStore = cache(async (key: string): Promise<Store> => {
 export const storeHost = cache(async (): Promise<string | null> => (await headers()).get(STORE_HOST_HEADER));
 
 /** Prefixo dos links da loja: "" no endereço próprio; "/loja/<slug>" no endereço da plataforma. */
-export async function storeBase(store: Pick<Store, "slug">): Promise<string> {
-  return (await storeHost()) ? "" : `/loja/${store.slug}`;
+export async function storeBase(_store?: Pick<Store, "slug">): Promise<string> {
+  // Loja única: os links nunca levam prefixo (/loja/<slug> só existe como rota interna).
+  return "";
 }
 
 /** Endereço público da loja (absoluto), para compartilhar e para os painéis. */
 export async function storeUrl(store: Store, path = ""): Promise<string> {
-  const host = await storeHost();
-  if (host) return `https://${host}${path}`;
   return storePublicUrl(store, path);
 }
 
@@ -93,7 +81,7 @@ export async function storePath(store: Pick<Store, "slug">, path = ""): Promise<
 /** Destino seguro depois do login: só caminhos desta loja. */
 export async function safeNext(store: Store, next: string | null | undefined, fallback = ""): Promise<string> {
   const base = await storeBase(store);
-  const ok = !!next && next.startsWith("/") && !next.startsWith("//") && (base ? next.startsWith(base) : !next.startsWith("/loja/"));
+  const ok = !!next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/loja/") && !next.startsWith("/painel");
   return ok ? next! : `${base}${fallback}` || "/";
 }
 

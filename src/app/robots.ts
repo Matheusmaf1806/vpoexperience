@@ -14,7 +14,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   if (kind.kind === "platform") {
     const origin = (process.env.APP_URL ?? `https://${host}`).replace(/\/+$/, "");
     return {
-      rules: [{ userAgent: "*", allow: "/", disallow: ["/afiliado", "/subrinho", "/api/", "/m/", ...PRIVATE.filter((p) => p !== "/api/").map((p) => `/loja/*${p}`)] }],
+      rules: [{ userAgent: "*", allow: "/", disallow: ["/afiliado", "/painel", "/api/", "/m/", ...PRIVATE.filter((p) => p !== "/api/").map((p) => `/loja/*${p}`)] }],
       sitemap: `${origin}/sitemap.xml`,
     };
   }

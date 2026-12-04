@@ -204,7 +204,7 @@ export function toCsv(header: string[], rows: (string | number | null | undefine
   return "﻿" + [header, ...rows].map((r) => r.map(esc).join(";")).join("\r\n");
 }
 
-/** Relatório completo da quinzena (Painel Subrinho): toda a conta de cada item. */
+/** Relatório completo da quinzena (Painel VPO): toda a conta de cada item. */
 export async function fortnightCsvForSubrinho(tx: Tx, f: Fortnight): Promise<string> {
   const list = await paidOrdersIn(tx, f);
   const ids = list.map((o) => o.id);
@@ -214,10 +214,10 @@ export async function fortnightCsvForSubrinho(tx: Tx, f: Fortnight): Promise<str
   const byId = new Map(list.map((o) => [o.id, o]));
   const header = [
     "Pedido", "Pago em", "Afiliado", "Cliente (conta)", "Pagador", "CPF/CNPJ pagador", "Item", "Opção", "Categoria", "Fornecedor",
-    "Data do serviço", "Moeda", "Custo na moeda", "Câmbio", "Custo R$", "Margem Subrinho %", "Margem Subrinho R$", "NET Subrinho",
-    "Margem Afiliado %", "Origem margem afiliado", "Margem Afiliado R$", "NET Afiliado", "Desconto Subrinho", "Desconto Afiliado",
-    "Preço PIX", "Taxa parcelado %", "Preço parcelado", "Forma de pagamento", "Parcelas", "Valor cobrado", "Receita Subrinho",
-    "Comissão Afiliado", "Margem Subrinho efetiva %", "Margem Afiliado efetiva %", "Data do repasse", "Reserva fornecedor",
+    "Data do serviço", "Moeda", "Custo na moeda", "Câmbio", "Custo R$", "Margem VPO %", "Margem VPO R$", "NET VPO",
+    "Margem Afiliado %", "Origem margem afiliado", "Margem Afiliado R$", "NET Afiliado", "Desconto VPO", "Desconto Afiliado",
+    "Preço PIX", "Taxa parcelado %", "Preço parcelado", "Forma de pagamento", "Parcelas", "Valor cobrado", "Receita VPO",
+    "Comissão Afiliado", "Margem VPO efetiva %", "Margem Afiliado efetiva %", "Data do repasse", "Reserva fornecedor",
   ];
   const rows = items.map((i) => {
     const o = byId.get(i.orderId)!;
@@ -235,7 +235,7 @@ export async function fortnightCsvForSubrinho(tx: Tx, f: Fortnight): Promise<str
   return toCsv(header, rows);
 }
 
-/** Relatório da quinzena para o afiliado: sem custo, câmbio ou margem Subrinho. */
+/** Relatório da quinzena para o afiliado: sem custo, câmbio ou margem VPO. */
 export async function fortnightCsvForAffiliate(tx: Tx, f: Fortnight, affiliateId: string): Promise<string> {
   const list = await paidOrdersIn(tx, f, affiliateId);
   const ids = list.map((o) => o.id);

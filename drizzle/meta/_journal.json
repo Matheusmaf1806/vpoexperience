@@ -71,6 +71,20 @@
       "when": 1794010000000,
       "tag": "0009_agency_2fa_meta_capi",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795494736463,
+      "tag": "0010_house_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795530000000,
+      "tag": "0011_house_photos_vision",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,7 @@ import { fortnightOf, type Fortnight } from "@/server/payouts/calendar";
 
 export type UpcomingPayout = {
   key: string;
-  /** OPEN = quinzena ainda não fechada pela Subrinho; SCHEDULED = repasse já agendado. */
+  /** OPEN = quinzena ainda não fechada pela VPO; SCHEDULED = repasse já agendado. */
   status: "OPEN" | "SCHEDULED";
   periodStart: string | null;
   periodEnd: string | null;

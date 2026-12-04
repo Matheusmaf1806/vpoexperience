@@ -1,49 +1,46 @@
-# Subrinho
+# VPO Experience · Casas em Orlando
 
-**Seu sobrinho favorito da tecnologia.** Plataforma de viagens com três painéis:
+Cópia do Subrinho **sem white-label**: uma loja só (VPO Experience) que vende **só casas de temporada**, todas da
+**Master Vacation Home** (API de parceiros `api.mastervh.one`).
 
-| Painel | Para quem | Endereço |
+| Onde | Para quem | Endereço |
 |---|---|---|
-| **Painel Subrinho** | Equipe Subrinho — vê tudo: conta completa de cada item, margens, câmbio, cupons, repasses, relatórios | `/subrinho` |
-| **Painel do Afiliado** | Agência — pedidos, carrinhos, margens (por categoria e por tipo de ingresso), cupons, financeiro | `/afiliado` |
-| **Loja** | Cliente final — loja personalizada de cada afiliado | `/loja/<slug-do-afiliado>` |
+| **Site de casas** | Cliente final | `/` (home), `/casas` (busca), `/casas/<ref>` (casa) |
+| **Painel VPO** | Equipe VPO: pedidos, margens, câmbio, cupons, loja, fornecedor | `/painel` |
 
-Três tipos de usuário: **usuário da loja** (cliente), **usuário da Subrinho** e **usuário do afiliado**
-(papéis ADMIN e AGENT; o ADMIN pode entrar na loja em “modo ADMIN” e alterar margens no checkout).
+O que saiu em relação ao Subrinho: Painel do Afiliado, cadastro de agências, subdomínios/domínios por agência,
+identidade por agência, repasses e relatórios quinzenais, e os produtos ingressos, hotéis, seguro e chip.
+A loja continua gravada numa única linha da tabela `affiliates` (slug `vpo-experience`, ou `STORE_SLUG`), para
+reaproveitar carrinho, checkout, cupons e margens sem mexer no banco. A margem fica toda na camada "VPO"
+(a margem padrão da camada da loja é 0).
 
-Produtos: **Ingressos e Experiências** (Tu Experienza, Nadio), **Hospedagem** (GGT | Best Buy Hotels e Hotelbeds com
-**API real**; RateHawk), **Casas** (Master Vacation Home e Mapro com **API real**), **Seguro Viagem** (Intermac, Hero) e **Chip** (esimx).
-Em breve: Aluguel de Carro, Guiamento Remoto, Cruzeiros, Transfer e Roteirização (categorias já previstas no banco).
+Marca: logo oficial em `public/brand/vpo-logo.svg`, separado em partes animáveis em `src/components/vpo-paths.ts`
+(`VpoLogo`, `VpoPrint` e `PrintLoader` em `src/components/brand.tsx`; animações no bloco "VPO motion" de `globals.css`).
 
-As regras de preço, margens, cupons, carrinho, visibilidade e repasse estão em
-**[docs/regras-de-negocio.md](docs/regras-de-negocio.md)**.
+As regras de preço, margens, cupons e carrinho estão em **[docs/regras-de-negocio.md](docs/regras-de-negocio.md)**.
 
 ## Rodando localmente
 
-Requisitos: Node 20.9+ e PostgreSQL 14+ (ou Docker).
+Requisitos: Node 20.9+ e PostgreSQL 14+.
 
 ```bash
-docker compose up -d          # PostgreSQL (opcional, se não tiver um local)
-cp .env.example .env
+cp .env.example .env          # DATABASE_URL, APP_URL e SUPPLIERS_MODE=mock para desenvolver
 npm install
 npm run db:migrate
-npm run db:seed               # dados de demonstração
-npm run dev                   # http://localhost:3000
+npm run db:seed               # dados de demonstração (8 casas simuladas)
+npm run dev
 ```
 
-Acessos do seed:
+Acessos do seed (só desenvolvimento):
 
 | Onde | Usuário | Senha |
 |---|---|---|
-| `/subrinho/login` | admin@subrinho.com.br | subrinho123 |
-| `/afiliado/login` (ADMIN) | ana@viagensdaana.com.br | afiliado123 |
-| `/afiliado/login` (AGENT) | bruno@viagensdaana.com.br | afiliado123 |
-| `/loja/viagens-da-ana/entrar` (cliente) | maria@cliente.com.br | cliente123 |
-| `/loja/viagens-da-ana/entrar?modo=agencia` (modo ADMIN) | ana@viagensdaana.com.br | afiliado123 |
+| `/painel/login` | equipe@vpoexperience.com | vpo12345 |
+| `/entrar` (cliente) | maria@cliente.com.br | cliente123 |
 
-Sem credenciais do PayPal (ou com `PAYMENT_PROVIDER=mock`) os pagamentos são simulados: o Pix gera um “copia e cola”
-e a página do pedido tem o botão “Simular pagamento”; no cartão, qualquer número é aprovado, exceto final `0002`
-(recusado). Pagamento simulado nunca emite reserva real nem gera repasse.
+Com `SUPPLIERS_MODE=mock` as casas são simuladas; em produção, deixe vazio e configure
+`MASTER_VACATION_HOME_API_KEY` (veja `.env.example`). Sem credenciais do PayPal (ou com `PAYMENT_PROVIDER=mock`)
+os pagamentos são simulados e nunca emitem reserva real.
 
 ## Deploy na Vercel
 

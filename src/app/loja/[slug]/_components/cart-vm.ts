@@ -18,7 +18,7 @@ const supplierName = (code: string) => {
   }
 };
 
-/** Modelo serializável dos itens do carrinho (sem custo/câmbio/margem Subrinho). */
+/** Modelo serializável dos itens do carrinho (sem custo/câmbio/margem VPO). */
 export function toItemVMs(view: View, opts: { adminMode: boolean; reveal?: Reveal }) {
   const byId = new Map(view.priced.items.map((p) => [p.id, p]));
   return view.items.map((i) => {

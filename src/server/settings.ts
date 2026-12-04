@@ -7,7 +7,7 @@ export type PlatformSettings = {
   installmentFeePct: string;
   /** Nº máximo de parcelas sem juros. */
   maxInstallments: number;
-  /** Margem Subrinho usada quando não existe nenhuma regra cadastrada. */
+  /** Margem VPO usada quando não existe nenhuma regra cadastrada. */
   fallbackSubrinhoMarginPct: string;
   /** Margem do afiliado usada quando o afiliado não configurou nenhuma regra. */
   fallbackAffiliateMarginPct: string;
@@ -23,7 +23,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   installmentFeePct: "9.68",
   maxInstallments: 10,
   fallbackSubrinhoMarginPct: "4.5",
-  fallbackAffiliateMarginPct: "3.7",
+  // loja única: toda a margem é da VPO (camada "VPO"); a camada da loja fica em 0
+  fallbackAffiliateMarginPct: "0",
   maxAffiliateMarginPct: "60",
   payoutBusinessDays: 5,
   pixExpirationMinutes: 30,

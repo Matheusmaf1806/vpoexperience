@@ -1,5 +1,5 @@
 /**
- * Verificação em duas etapas (app autenticador) da equipe Subrinho e das agências:
+ * Verificação em duas etapas (app autenticador) da equipe VPO e das agências:
  *  - ligar/desligar (segredo cifrado no banco, ligado só depois de confirmar um código);
  *  - segunda etapa do login (cookie de 10 minutos, 5 tentativas por etapa e limite por pessoa);
  *  - cada código vale uma vez só (quem viu o código por cima do ombro não entra com ele).
@@ -15,7 +15,7 @@ import { matchTotp, newTotpSecret, openSecret, sealSecret } from "./totp";
 export type MfaRealm = "subrinho" | "afiliado";
 
 const COOKIE: Record<MfaRealm, string> = { subrinho: "sb_subrinho_mfa", afiliado: "sb_afiliado_mfa" };
-const PATH: Record<MfaRealm, string> = { subrinho: "/subrinho", afiliado: "/afiliado" };
+const PATH: Record<MfaRealm, string> = { subrinho: "/painel", afiliado: "/afiliado" };
 const USER_TYPE = { subrinho: "SUBRINHO", afiliado: "AFFILIATE" } as const;
 const TTL_MS = 10 * 60_000;
 export const MFA_MAX_ATTEMPTS = 5;

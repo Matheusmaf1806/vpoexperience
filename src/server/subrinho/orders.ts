@@ -1,4 +1,4 @@
-/** Pedidos — leituras complementares e ações administrativas do Painel Subrinho. */
+/** Pedidos — leituras complementares e ações administrativas do Painel VPO. */
 import { and, asc, desc, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import {

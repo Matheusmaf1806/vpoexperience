@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { SubrinhoLogo } from "@/components/brand";
+import { VpoLogo, VpoPrintLines } from "@/components/brand";
+import { VPO } from "@/lib/vpo";
 import { cartBadgeCount, currentCartToken, getStore, storeBase, storeBrand, storePublicUrl, viewerFor } from "./_lib/store";
 import { themeStyle } from "@/lib/theme";
-import { StoreMark } from "./_components/store-mark";
 import { StoreHeader } from "./_components/store-header";
 import { ScrollState } from "./_components/scroll-state";
 import { CookiePrefsButton, StoreTracking } from "./_components/tracking";
@@ -14,18 +14,16 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const store = await getStore((await params).slug);
   const brand = storeBrand(store, await storeBase(store));
   return {
-    title: { default: store.name, template: `%s · ${store.name}` },
-    // endereço oficial da loja (domínio próprio verificado ou subdomínio), para buscadores e prévias de link
+    title: { absolute: `${store.name} · Casas em Orlando`, template: `%s · ${store.name}` },
     metadataBase: new URL(storePublicUrl(store)),
-    description: `${store.name} · ${brand.tagline}`,
-    icons: { icon: brand.favicon, apple: brand.favicon },
+    description: brand.tagline,
+    icons: { icon: "/icon.svg", apple: "/icon.svg" },
     openGraph: { title: store.name, description: brand.tagline, images: [brand.heroImage] },
   };
 }
 
-export async function generateViewport({ params }: { params: Promise<{ slug: string }> }): Promise<Viewport> {
-  const store = await getStore((await params).slug);
-  return { themeColor: store.brandColor };
+export async function generateViewport(): Promise<Viewport> {
+  return { themeColor: VPO.ink };
 }
 
 export default async function StoreLayout({ children, params }: { children: React.ReactNode; params: Promise<{ slug: string }> }) {
@@ -35,79 +33,74 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const base = await storeBase(store);
   const brand = storeBrand(store, base);
   const tracking = !!(store.metaPixelId || store.ga4Id);
+  const whatsapp = store.whatsapp?.replace(/\D/g, "");
   return (
-    <div style={themeStyle(store)} className="flex min-h-screen flex-col bg-white font-sans text-ink">
+    <div style={themeStyle(store)} className="flex min-h-screen flex-col bg-[#f6f4f1] font-sans text-ink">
       <StoreHeader store={store} base={base} viewer={viewer} cartCount={count} cartHref={token ? `${base}/carrinho/${token}` : `${base}/carrinho`} categories={cats.live} pixAvailable={paymentProvider().pixAvailable} />
       <div className="flex-1">{children}</div>
       <ScrollState />
-      <footer className="mt-24 px-3 pb-3 sm:px-4 sm:pb-4">
-        <div className="relative isolate overflow-hidden rounded-[2rem] bg-ink text-white sm:rounded-[2.5rem]">
-          <div className="grid-paper grid-paper-light pointer-events-none absolute inset-0 -z-10 [--fade-at:15%_0%]" aria-hidden />
-          <div className="pointer-events-none absolute right-10 top-10 -z-10 hidden h-32 w-32 rotate-6 rounded-[1.25rem] bg-accent opacity-90 lg:block" aria-hidden />
-          <div className="mx-auto grid max-w-[1440px] gap-10 px-6 pt-14 sm:grid-cols-[1.4fr_1fr_1fr] sm:px-12">
-            <div>
-              <StoreMark store={store} onDark className={store.logoOnDarkUrl ? "mb-8 h-12" : "mb-8"} />
-              <p className="max-w-sm text-3xl font-semibold leading-[1.05] tracking-[-0.04em]">{brand.tagline}</p>
-              {store.whatsapp && (
-                <a href={`https://wa.me/${store.whatsapp.replace(/\D/g, "")}`} className="mt-6 inline-flex h-11 items-center rounded-full bg-accent px-5 text-sm font-semibold text-accent-fg" target="_blank" rel="noreferrer">
-                  Fale no WhatsApp →
-                </a>
-              )}
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/40">Produtos</p>
-              <ul className="mt-4 space-y-2 text-[15px]">
-                {cats.live.map((c) => (
-                  <li key={c.slug}>
-                    <Link className="text-white/75 hover:text-white" href={`${base}/${c.slug}`}>
-                      {c.short}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/40">Contato</p>
-              <ul className="mt-4 space-y-2 text-[15px] text-white/75">
-                {store.email && <li>{store.email}</li>}
-                {store.phone && <li>{store.phone}</li>}
-                {brand.instagram && (
-                  <li>
-                    <a href={`https://instagram.com/${brand.instagram}`} target="_blank" rel="noreferrer" className="hover:text-white">
-                      @{brand.instagram}
-                    </a>
-                  </li>
-                )}
-                <li>Pagamento em até 10x sem juros ou no Pix</li>
-              </ul>
-            </div>
-          </div>
-          <div className="mx-auto mt-12 flex max-w-[1440px] flex-wrap items-end justify-between gap-6 px-6 pb-8 sm:px-12">
-            <p className="text-[clamp(3rem,11vw,10rem)] font-semibold leading-[0.85] tracking-[-0.06em] text-white">{store.name}</p>
-            {store.showPoweredBy && (
-              <div className="pb-2 text-right">
-                <p className="text-[11px] font-medium text-white/40">Loja com a tecnologia</p>
-                <SubrinhoLogo tone="light" size="sm" className="mt-1 opacity-80" />
-              </div>
+      <footer className="relative isolate mt-28 overflow-hidden bg-ink text-white">
+        <VpoPrintLines opacity={0.16} className="pointer-events-none absolute -right-32 top-1/2 -z-10 h-[150%] w-auto -translate-y-1/2" />
+        <div className="mx-auto grid max-w-[1440px] gap-12 px-6 pb-10 pt-20 sm:px-12 lg:grid-cols-[1.5fr_1fr_1fr]">
+          <div data-rise>
+            <VpoLogo className="h-20 w-auto" />
+            <p className="mt-8 max-w-md text-[clamp(1.6rem,2.6vw,2.25rem)] font-light leading-[1.1] tracking-[-0.03em] text-white/90">{brand.tagline}</p>
+            {whatsapp && (
+              <a href={`https://wa.me/${whatsapp}`} className="mt-8 inline-flex h-12 items-center gap-2 rounded-full bg-accent px-6 text-sm font-semibold text-accent-fg transition hover:brightness-110" target="_blank" rel="noreferrer">
+                Fale com a VPO no WhatsApp →
+              </a>
             )}
           </div>
-          <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-white/10 px-6 py-5 text-[12px] text-white/55 sm:px-12">
-            <p>
-              {[store.legalName || store.name, store.document && `CNPJ ${store.document}`, store.cadastur && `Cadastur ${store.cadastur}`, store.address].filter(Boolean).join(" · ")}
-            </p>
-            <nav aria-label="Políticas" className="flex flex-wrap gap-x-4 gap-y-1">
-              <Link href={`${base}/termos`} className="hover:text-white">
-                Termos de uso
-              </Link>
-              <Link href={`${base}/privacidade`} className="hover:text-white">
-                Privacidade
-              </Link>
-              <Link href={`${base}/cancelamento`} className="hover:text-white">
-                Cancelamento e reembolso
-              </Link>
-              {tracking && <CookiePrefsButton className="hover:text-white" />}
-            </nav>
+          <div data-rise>
+            <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-white/35">Navegue</p>
+            <ul className="mt-5 space-y-3 text-[15px] text-white/70">
+              <li>
+                <Link className="vpo-link hover:text-white" href={`${base}/casas`}>
+                  Todas as casas
+                </Link>
+              </li>
+              <li>
+                <Link className="vpo-link hover:text-white" href={`${base}/#como-funciona`}>
+                  Como funciona
+                </Link>
+              </li>
+              <li>
+                <Link className="vpo-link hover:text-white" href={`${base}/minha-conta`}>
+                  Minhas reservas
+                </Link>
+              </li>
+            </ul>
           </div>
+          <div data-rise>
+            <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-white/35">Contato</p>
+            <ul className="mt-5 space-y-3 text-[15px] text-white/70">
+              {store.email && <li>{store.email}</li>}
+              {store.phone && <li>{store.phone}</li>}
+              {brand.instagram && (
+                <li>
+                  <a href={`https://instagram.com/${brand.instagram}`} target="_blank" rel="noreferrer" className="vpo-link hover:text-white">
+                    @{brand.instagram}
+                  </a>
+                </li>
+              )}
+              <li>Pague em até 10x no cartão ou no Pix</li>
+            </ul>
+          </div>
+        </div>
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-white/10 px-6 py-6 text-[12px] text-white/45 sm:px-12">
+          <p>{[store.legalName || store.name, store.document && `CNPJ ${store.document}`, store.cadastur && `Cadastur ${store.cadastur}`, store.address].filter(Boolean).join(" · ")}</p>
+          <nav aria-label="Políticas" className="flex flex-wrap gap-x-5 gap-y-1">
+            <Link href={`${base}/termos`} className="hover:text-white">
+              Termos de uso
+            </Link>
+            <Link href={`${base}/privacidade`} className="hover:text-white">
+              Privacidade
+            </Link>
+            <Link href={`${base}/cancelamento`} className="hover:text-white">
+              Cancelamento e reembolso
+            </Link>
+            {tracking && <CookiePrefsButton className="hover:text-white" />}
+          </nav>
         </div>
       </footer>
       <StoreTracking pixelId={store.metaPixelId} ga4Id={store.ga4Id} privacyHref={`${base}/privacidade`} />

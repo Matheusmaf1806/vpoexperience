@@ -76,7 +76,7 @@ export async function deleteMarginRule(tx: Tx, id: string, owner: { owner: Margi
   if (owner.owner === "AFFILIATE") conds.push(eq(marginRules.affiliateId, owner.affiliateId!));
   const [r] = await tx.select().from(marginRules).where(and(...conds));
   if (!r) throw new MarginError("Regra não encontrada");
-  if (r.scope === "DEFAULT" && owner.owner === "SUBRINHO") throw new MarginError("A margem padrão da Subrinho não pode ser removida");
+  if (r.scope === "DEFAULT" && owner.owner === "SUBRINHO") throw new MarginError("A margem padrão da VPO não pode ser removida");
   await tx.delete(marginRules).where(eq(marginRules.id, id));
 }
 

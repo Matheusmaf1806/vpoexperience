@@ -2,11 +2,11 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Subrinho · Seu sobrinho favorito da tecnologia", template: "%s · Subrinho" },
-  description: "Plataforma de viagens Subrinho: lojas personalizadas para agências, com ingressos, hospedagem, casas, seguro viagem e chip.",
+  title: { default: "VPO Experience · Casas em Orlando", template: "%s · VPO Experience" },
+  description: "Casas de temporada em Orlando, escolhidas e acompanhadas pela VPO Experience.",
 };
 
-export const viewport: Viewport = { themeColor: "#E4113F" };
+export const viewport: Viewport = { themeColor: "#0B0B0C" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

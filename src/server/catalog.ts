@@ -5,10 +5,11 @@ import type { Tx } from "@/server/db";
 import { suppliers, type Category } from "@/server/db/schema";
 import { quoteDisplayPrice, type PricingContext } from "@/server/pricing/cart-pricing";
 import { mediaUrl, mediaUrls } from "@/server/media";
+import { houseCovers, houseRooms } from "@/server/house-photos";
 import { stripSupplierMentions, stripSupplierMentionsList } from "@/lib/supplier-names";
 import { noEmDash } from "@/lib/text";
 import { adaptersFor, getAdapter } from "@/server/suppliers/registry";
-import { SupplierError, type HotelContent, type OfferOption, type ProductDetail, type ProductSummary, type SearchParams } from "@/server/suppliers/types";
+import { SupplierError, type HotelContent, type HouseContent, type OfferOption, type ProductDetail, type ProductSummary, type SearchParams } from "@/server/suppliers/types";
 import type { Decimal } from "@/server/pricing/money";
 import type { InstallmentPlan } from "@/server/pricing/engine";
 
@@ -16,12 +17,12 @@ export type DisplayPrice = { pix: Decimal; installment: Decimal; plan: Installme
 
 /**
  * O que a loja mostra a mais para quem está logado com permissão (decidido no servidor, ver
- * storeInsight): fornecedor de cada oferta (equipe Subrinho) e comissão da agência (ADMIN dela).
+ * storeInsight): fornecedor de cada oferta (equipe VPO) e comissão da agência (ADMIN dela).
  * Sem permissão, os campos nem entram nos dados da página.
  */
 export type Reveal = { supplier: boolean; commission: boolean };
 const NO_REVEAL: Reveal = { supplier: false, commission: false };
-/** revealSupplier: nome do fornecedor, só quando Reveal.supplier (equipe Subrinho). */
+/** revealSupplier: nome do fornecedor, só quando Reveal.supplier (equipe VPO). */
 export type PricedSummary = ProductSummary & { price: DisplayPrice; offers: number; revealSupplier?: string };
 export type PricedOption = OfferOption & { supplierCode: string; productId: string; price: DisplayPrice | null; revealSupplier?: string };
 /** price = null quando o produto existe mas não há disponibilidade para os parâmetros (ex.: hotel lotado). */
@@ -77,8 +78,11 @@ export async function searchCatalog(
       grouped.set(key, { ...best, offers: cur.offers + 1 });
     }
   }
-  // fotos pelo domínio da loja (o endereço original revela o fornecedor)
-  return [...grouped.values()].sort((a, b) => a.price.pix.comparedTo(b.price.pix)).map((p) => ({ ...p, title: noEmDash(p.title), subtitle: noEmDash(p.subtitle), location: noEmDash(p.location), imageUrl: mediaUrl(p.imageUrl) }));
+  // fotos pelo domínio da loja (o endereço original revela o fornecedor); casas com a capa escolhida
+  const cover = category === "HOUSES" ? await houseCovers(tx) : () => null;
+  return [...grouped.values()]
+    .sort((a, b) => a.price.pix.comparedTo(b.price.pix))
+    .map((p) => ({ ...p, title: noEmDash(p.title), subtitle: noEmDash(p.subtitle), location: noEmDash(p.location), imageUrl: mediaUrl(cover(p.supplierCode, p.productId) ?? p.imageUrl) }));
 }
 
 export async function getProductDetail(
@@ -91,6 +95,7 @@ export async function getProductDetail(
 ): Promise<PricedDetail | null> {
   const reveal = opts.reveal ?? NO_REVEAL;
   const supplierLabel = (code: string) => (reveal.supplier ? { revealSupplier: getAdapter(code).name } : {});
+  const rooms = await houseRooms(tx, supplierCode, productId);
   const active = await activeSupplierCodes(tx);
   if (!active.has(supplierCode)) return null;
   const adapter = getAdapter(supplierCode);
@@ -153,7 +158,48 @@ export async function getProductDetail(
       room: o.room ? { ...o.room, photos: mediaUrls(o.room.photos), amenities: stripSupplierMentionsList(o.room.amenities) } : o.room,
     })),
     hotel: detail.hotel ? hotelForStore(detail.hotel) : detail.hotel,
+    houseContent: detail.houseContent ? { ...detail.houseContent, original: stripSupplierMentions(detail.houseContent.original), photos: houseGallery(detail.houseContent.photos, rooms) } : detail.houseContent,
   };
+}
+
+/**
+ * Fotos da casa com o ambiente lido da imagem (quando a casa já foi processada) e a capa escolhida
+ * na frente; URLs pelo domínio da loja.
+ */
+function houseGallery(photos: HouseContent["photos"], rooms: Awaited<ReturnType<typeof houseRooms>>): HouseContent["photos"] {
+  let list = photos.map((ph) => ({ ...ph, room: rooms?.rooms.get(ph.url) ?? ph.room }));
+  const c = rooms?.cover ? list.findIndex((ph) => ph.url === rooms.cover) : -1;
+  if (c > 0) list = [list[c], ...list.slice(0, c), ...list.slice(c + 1)];
+  return list.flatMap((ph) => {
+    const url = mediaUrl(ph.url);
+    return url ? [{ ...ph, url }] : [];
+  });
+}
+
+// ───────── Casas: vitrine sem datas, casas ainda em cotação e calendário ─────────
+
+/** Todas as casas com a diária de referência em reais ("a partir de R$ X por noite"), já com fotos pelo domínio da loja. */
+export async function houseShowcase(tx: Tx, ctx: PricingContext): Promise<PricedSummary[]> {
+  const active = await activeSupplierCodes(tx);
+  const lists = await Promise.all(adaptersFor("HOUSES", active).map((a) => (a.showcase ? a.showcase().catch(() => [] as ProductSummary[]) : Promise.resolve([] as ProductSummary[]))));
+  const out: PricedSummary[] = [];
+  const cover = await houseCovers(tx);
+  for (const s of lists.flat()) {
+    const price = priceOf(ctx, s, null, s);
+    if (price && price.pix.gt(0)) out.push({ ...s, price, offers: 1, title: noEmDash(s.title), imageUrl: mediaUrl(cover(s.supplierCode, s.productId) ?? s.imageUrl) });
+  }
+  return out;
+}
+
+/** Quantas casas livres ainda estão sem preço (a Master cota em segundo plano). */
+export async function housesPending(tx: Tx, params: SearchParams): Promise<number> {
+  const active = await activeSupplierCodes(tx);
+  return adaptersFor("HOUSES", active).reduce((n, a) => n + (a.pendingQuotes?.(params) ?? 0), 0);
+}
+
+export async function houseCalendar(supplierCode: string, productId: string, from: string, to: string) {
+  const a = getAdapter(supplierCode);
+  return a.availabilityCalendar ? a.availabilityCalendar(productId, from, to).catch(() => []) : [];
 }
 
 /** Conteúdo do hotel pelo domínio da loja: fotos cifradas e textos sem o nome do fornecedor. */

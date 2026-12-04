@@ -1,6 +1,6 @@
 /**
  * Histórico de alterações: quem mudou o quê e quando (margens, cupons, preços no checkout, emissões,
- * marca e endereço da loja, usuários, repasses, configurações, notas fiscais). Painel Subrinho ›
+ * marca e endereço da loja, usuários, repasses, configurações, notas fiscais). Painel VPO ›
  * Histórico mostra tudo; o Painel do Afiliado mostra o que é da própria loja.
  */
 import { and, desc, eq, ilike, or, type SQL } from "drizzle-orm";

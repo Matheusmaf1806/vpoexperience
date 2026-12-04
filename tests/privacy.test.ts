@@ -14,8 +14,7 @@ describe("referência neutra de produto", () => {
       expect(parseProductRef(ref)).toEqual({ supplierCode: s.code, productId: "862326" });
     }
     expect(new Set(SUPPLIERS.map((s) => s.ref)).size).toBe(SUPPLIERS.length);
-    expect(parseProductRef(productRef("MAPRO", "01DMR3GHNRMX6KVC1T3GVKDNJC"))).toEqual({ supplierCode: "MAPRO", productId: "01DMR3GHNRMX6KVC1T3GVKDNJC" });
-    expect(parseProductRef(productRef("NADIO", "disney-mk"))).toEqual({ supplierCode: "NADIO", productId: "disney-mk" });
+    expect(parseProductRef(productRef("MASTER_VACATION_HOME", "398103"))).toEqual({ supplierCode: "MASTER_VACATION_HOME", productId: "398103" });
     expect(parseProductRef("GGT_BEST_BUY-862326")).toBeNull();
     expect(parseProductRef("zz-1")).toBeNull();
     expect(parseProductRef("h1-../../etc")).toBeNull();

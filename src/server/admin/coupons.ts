@@ -21,7 +21,7 @@ export type CouponInput = {
   endsAt?: Date | null;
   maxRedemptions?: number | null;
   active?: boolean;
-  /** Para cupom da Subrinho: restringe a uma loja (opcional). */
+  /** Para cupom da VPO: restringe a uma loja (opcional). */
   affiliateId?: string | null;
 };
 
@@ -77,7 +77,7 @@ async function assertNoCollision(tx: Tx, code: string, issuer: CouponIssuer, aff
   const others = rows.filter((r) => r.id !== ignoreId);
   const clash = others.find((r) => {
     if (issuer === "AFFILIATE") return r.scopeKey === affiliateId || (r.issuer === "SUBRINHO" && (!r.affiliateId || r.affiliateId === affiliateId));
-    // Subrinho
+    // VPO
     if (r.issuer === "SUBRINHO") return true;
     return !affiliateId || r.affiliateId === affiliateId;
   });
@@ -132,7 +132,7 @@ export async function listCoupons(tx: Tx, owner: { issuer: CouponIssuer; affilia
     .orderBy(desc(coupons.createdAt));
 }
 
-/** Cupons da Subrinho válidos numa loja (para o afiliado saber o que existe). */
+/** Cupons da VPO válidos numa loja (para o afiliado saber o que existe). */
 export async function subrinhoCouponsForStore(tx: Tx, affiliateId: string) {
   return tx
     .select()

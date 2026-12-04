@@ -113,7 +113,22 @@ export type ProductSummary = {
   /** Hotéis: bairro/área (selo do card). */
   area?: string | null;
   /** Casas: dados para filtros e para o card. */
-  house?: { bedrooms: number; bathrooms: number; maxGuests: number; privatePool: boolean };
+  house?: {
+    bedrooms: number;
+    bathrooms: number;
+    maxGuests: number;
+    privatePool: boolean;
+    /** "Casa", "Townhouse", "Apartamento"… */
+    type?: string;
+    community?: string | null;
+    /** Região para o cliente ("Orlando", "Miami"…). */
+    place?: string;
+    coordinates?: { lat: number; lng: number } | null;
+    /** Código da casa na administradora (ajuda a equipe a achar a casa). */
+    code?: string | null;
+    /** Vitrine sem datas: `lines` = 1 diária de referência ("a partir de … por noite"). */
+    fromNightly?: boolean;
+  };
   /** Chip eSIM: dados para o card e para os filtros. */
   chip?: ChipInfo;
 };
@@ -136,6 +151,34 @@ export type ChipInfo = {
   throttle: string | null;
 };
 
+/** Conteúdo completo da casa (Master Vacation Home), já em português. */
+export type HouseContent = {
+  sqft: number | null;
+  features: { key: string; label: string }[];
+  bedrooms: { floor: string | null; name: string; beds: string; privateBath: boolean; theme: string | null }[];
+  notices: string[];
+  resortAmenities: string[];
+  /** Descrição original (em inglês). */
+  original: string;
+  photos: { url: string; caption: string | null; room: string }[];
+  pois: { key: string; name: string; km: number; minutes: number }[];
+  coordinates: { lat: number; lng: number } | null;
+  address: { city: string | null; state: string | null; zip: string | null };
+  rules: {
+    checkIn: string | null;
+    checkOut: string | null;
+    minNights: number;
+    cleaningUsd: number | null;
+    depositUsd: number | null;
+    taxPct: number | null;
+    balanceDueWeeks: number | null;
+    poolHeat: { included: boolean; dailyUsd: number; minDays: number } | null;
+    spaHeat: { included: boolean; dailyUsd: number; minDays: number } | null;
+  };
+  /** Composição do total cotado (fatias do preço; nunca o valor de custo). */
+  breakdown: { key: string; label: string; share: number }[] | null;
+};
+
 export type ProductDetail = ProductSummary & {
   /** Texto corrido; parágrafos separados por linha em branco. */
   description: string;
@@ -147,6 +190,8 @@ export type ProductDetail = ProductSummary & {
   info: { label: string; value: string }[];
   /** Hotéis: conteúdo completo organizado (galeria com categorias, horários, mapa, arredores, políticas). */
   hotel?: HotelContent | null;
+  /** Casas: conteúdo completo em português. */
+  houseContent?: HouseContent | null;
 };
 
 export type QuoteRequest = {
@@ -223,7 +268,7 @@ export type CancelResult = {
 
 export class SupplierError extends Error {}
 
-/** Erro de integração (credencial, rede, resposta inesperada) — mensagem técnica para o Painel Subrinho. */
+/** Erro de integração (credencial, rede, resposta inesperada) — mensagem técnica para o Painel VPO. */
 export class SupplierIntegrationError extends SupplierError {
   constructor(
     message: string,
@@ -241,12 +286,18 @@ export interface SupplierAdapter {
   /** true = API real do fornecedor (reservas de verdade). false/undefined = catálogo simulado. */
   live?: boolean;
   /**
-   * A API não recebe reservas (só busca e cotação): a equipe Subrinho reserva direto com o fornecedor
-   * e registra o localizador no pedido (Painel Subrinho). Nunca há emissão automática.
+   * A API não recebe reservas (só busca e cotação): a equipe VPO reserva direto com o fornecedor
+   * e registra o localizador no pedido (Painel VPO). Nunca há emissão automática.
    */
   manualIssue?: boolean;
   destinations(): { id: string; name: string }[];
   search(params: SearchParams): Promise<ProductSummary[]>;
+  /** Casas: quantas casas livres ainda estão sem preço na última busca destes parâmetros. */
+  pendingQuotes?(params: SearchParams): number;
+  /** Casas: vitrine sem datas (diária de referência em `lines`, `house.fromNightly`). */
+  showcase?(): Promise<ProductSummary[]>;
+  /** Casas: calendário de disponibilidade. */
+  availabilityCalendar?(productId: string, from: string, to: string): Promise<{ date: string; available: boolean; minStay: number | null }[]>;
   getProduct(productId: string, params: SearchParams): Promise<ProductDetail | null>;
   /** Cotação com preço correto da API para a configuração de pax (usado ao adicionar e ao alterar quantidade). */
   quote(req: QuoteRequest): Promise<Quote>;

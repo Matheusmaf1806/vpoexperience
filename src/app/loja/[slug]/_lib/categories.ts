@@ -1,4 +1,4 @@
-/** Categorias que a loja mostra: só as que têm fornecedor com API real (e ativo no Painel Subrinho). */
+/** Categorias que a loja mostra: só as que têm fornecedor com API real (e ativo no Painel VPO). */
 import { db } from "@/server/db";
 import { activeSupplierCodes } from "@/server/catalog";
 import { adaptersFor } from "@/server/suppliers/registry";

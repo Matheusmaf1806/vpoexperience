@@ -47,7 +47,7 @@ export type AffiliateMarginResolution = ResolvedMargin & { source: "RULE" | "OVE
 export type PriceFloor = {
   /** Piso em R$ (preço PIX mínimo). */
   minPix: Decimal;
-  /** Margem Subrinho da regra, antes de subir para respeitar o piso (quando subiu). */
+  /** Margem VPO da regra, antes de subir para respeitar o piso (quando subiu). */
   ruleSubrinhoPct: Decimal | null;
   /** Preço do item sem o piso (para o modal de margem do ADMIN). */
   withoutFloor: ItemPricing;
@@ -90,7 +90,7 @@ export type PricedCart = {
 export function fxRateFor(ctx: Pick<PricingContext, "fx">, currency: Currency): Decimal {
   if (currency === "BRL") return new Decimal(1);
   const r = ctx.fx[currency];
-  if (!r) throw new Error(`Cotação ${currency}/BRL indisponível, atualize o câmbio no Painel Subrinho`);
+  if (!r) throw new Error(`Cotação ${currency}/BRL indisponível, atualize o câmbio no Painel VPO`);
   return d(r.rate);
 }
 

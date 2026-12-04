@@ -1,9 +1,9 @@
 /**
  * Notas fiscais registradas na plataforma (a emissão em si é feita no emissor da prefeitura ou no
  * sistema fiscal da empresa; aqui ficam o número, o valor e os arquivos PDF/XML):
- *  - ORDER: nota do pedido para o cliente. Registrada pela equipe Subrinho (ou pela agência, se ela
+ *  - ORDER: nota do pedido para o cliente. Registrada pela equipe VPO (ou pela agência, se ela
  *    for a emissora). O cliente baixa na página do pedido e recebe o aviso por e-mail.
- *  - PAYOUT: nota da agência para a Subrinho pela comissão do repasse. A agência envia no Painel do
+ *  - PAYOUT: nota da agência para a VPO pela comissão do repasse. A agência envia no Painel do
  *    Afiliado › Financeiro; a equipe confere em Repasses e em Notas fiscais.
  */
 import { and, desc, eq, inArray, isNull, notExists, or, sql } from "drizzle-orm";

@@ -1,7 +1,7 @@
 /**
  * Monitoramento sem serviço externo: erros da aplicação (onRequestError, em src/instrumentation.ts),
  * falhas de fornecedor (busca, página do produto, emissão) e e-mails que não saíram ficam na tabela
- * error_events. A equipe vê tudo em Painel Subrinho › Monitoramento e recebe alerta por e-mail:
+ * error_events. A equipe vê tudo em Painel VPO › Monitoramento e recebe alerta por e-mail:
  *  - fornecedor: 3 falhas em 15 minutos → alerta (no máximo 1 a cada 6 h por fornecedor);
  *  - erro da aplicação: 1º erro de cada rota → alerta (no máximo 1 a cada 6 h por rota).
  */
@@ -72,7 +72,7 @@ async function maybeAlert(db: Tx, e: ErrorInput) {
         `${n} falhas nos últimos ${SUPPLIER_WINDOW_MIN} minutos. Enquanto isso, a loja mostra "Não conseguimos consultar agora" para esse fornecedor.`,
         `Última falha${e.code ? ` (código ${e.code})` : ""}: ${e.message}`,
       ],
-      cta: { label: "Abrir o monitoramento", url: `${appUrl()}/subrinho/monitoramento` },
+      cta: { label: "Abrir o monitoramento", url: `${appUrl()}/painel/monitoramento` },
       note: `Próximo aviso deste fornecedor só daqui a ${ALERT_EVERY_H} horas, se continuar falhando.`,
     });
     return;
@@ -81,7 +81,7 @@ async function maybeAlert(db: Tx, e: ErrorInput) {
   await sendToTeam(db, "alerts", `alert.${e.source}`, null, {
     title: `Erro na plataforma: ${e.key}`,
     paragraphs: [e.message, ...(e.path ? [`Endereço: ${e.path}`] : []), ...(e.digest ? [`Digest: ${e.digest}`] : [])],
-    cta: { label: "Abrir o monitoramento", url: `${appUrl()}/subrinho/monitoramento` },
+    cta: { label: "Abrir o monitoramento", url: `${appUrl()}/painel/monitoramento` },
     note: `Próximo aviso deste erro só daqui a ${ALERT_EVERY_H} horas.`,
   });
 }
@@ -151,30 +151,7 @@ export async function conversionStats(db: DB, hours = 24 * 7) {
   return Object.fromEntries(rows.map((r) => [r.status, Number(r.n)])) as Record<string, number>;
 }
 
-/**
- * Certificado do mTLS da Hotelbeds: vence uma vez por ano e, vencido, a Hotelbeds para de responder
- * às buscas. A rotina diária avisa a equipe a partir de 30 dias antes (no máximo um aviso por semana).
- */
-export async function alertExpiringCertificates(db: DB) {
-  const { hotelbedsConfig, inspectCertificate } = await import("@/server/suppliers/hotelbeds/client");
-  const cfg = hotelbedsConfig();
-  if (!cfg?.mtls) return { hotelbeds: "sem certificado" };
-  const info = inspectCertificate(cfg);
-  if (info.daysLeft === undefined) return { hotelbeds: info.error ?? "ilegível" };
-  if (info.daysLeft > 30) return { hotelbeds: `vence em ${info.daysLeft} dias` };
-  if (await claimAlert(db, "cert:hotelbeds", 24 * 7)) {
-    const { sendToTeam } = await import("@/server/email/notify");
-    const expired = info.daysLeft < 0;
-    await sendToTeam(db, "alerts", "alert.certificate", null, {
-      title: expired ? "Certificado da Hotelbeds vencido: hotéis da Hotelbeds fora da loja" : `Certificado da Hotelbeds vence em ${info.daysLeft} dias`,
-      paragraphs: [
-        expired
-          ? `O certificado do mTLS venceu em ${info.validTo?.slice(0, 10)}. Sem ele, a Hotelbeds recusa as buscas e a loja mostra só os outros fornecedores de hotel.`
-          : `O certificado do mTLS vence em ${info.validTo?.slice(0, 10)}. Depois disso, a Hotelbeds recusa as buscas.`,
-        "Peça o certificado novo à Hotelbeds e troque HB_HOTEIS_CLIENT_CRT, HB_HOTEIS_CLIENT_KEY e HB_HOTEIS_CA_CHAIN na Vercel (ambiente Production), depois faça Redeploy.",
-      ],
-      cta: { label: "Abrir Fornecedores", url: `${appUrl()}/subrinho/fornecedores` },
-    });
-  }
-  return { hotelbeds: info.daysLeft < 0 ? "vencido" : `vence em ${info.daysLeft} dias` };
+/** Sem fornecedor com certificado mTLS (só a Master Vacation Home, por chave de API). */
+export async function alertExpiringCertificates(_db: DB) {
+  return {};
 }

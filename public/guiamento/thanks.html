@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en" id="html-root">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title data-i18n="obrigado.page_title">Thank You! | VPO Experience</title>
+
+    <link rel="icon" type="image/png" href="https://image-xi-inky.vercel.app/public/favicon.png">
+    <link rel="shortcut icon" type="image/png" href="https://image-xi-inky.vercel.app/public/favicon.png">
+    <link rel="apple-touch-icon" href="https://image-xi-inky.vercel.app/public/favicon.png">
+    
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-3D6H40TF99"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-3D6H40TF99');
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=AW-17439659867"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'AW-17439659867');
+      gtag('config', 'GT-5NTJHP9K');
+    </script>
+    <script>
+      !function(f,b,e,v,n,t,s)
+      {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+      n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+      if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+      n.queue=[];t=b.createElement(e);t.async=!0;
+      t.src=v;s=b.getElementsByTagName(e)[0];
+      s.parentNode.insertBefore(t,s)}(window, document,'script',
+      'https://connect.facebook.net/en_US/fbevents.js');
+      fbq('init', '1735200767111643');
+      fbq('track', 'PageView');
+    </script>
+    <noscript>
+      <img height="1" width="1" style="display:none"
+           src="https://www.facebook.com/tr?id=1735200767111643&ev=PageView&noscript=1"/>
+    </noscript>
+    <script>
+      (function(h,o,t,j,a,r){
+          h.hj=h.hj||function(){(h.hj.q=h.hj.q||[]).push(arguments)};
+          h._hjSettings={hjid:6487524,hjsv:6};
+          a=o.getElementsByTagName('head')[0];
+          r=o.createElement('script');r.async=1;
+          r.src=t+h._hjSettings.hjid+j+h._hjSettings.hjsv;
+          a.appendChild(r);
+      })(window,document,'https://static.hotjar.com/c/hotjar-','.js?sv=');
+    </script>
+
+    <link rel="stylesheet" href="https://fonts.cdnfonts.com/css/sf-pro-display">
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            --primary-color: #9E135C;
+            --primary-gradient: linear-gradient(135deg, #9E135C 0%, #C72A8F 100%);
+            --whatsapp-color: #25D366;
+            --whatsapp-gradient: linear-gradient(135deg, #25D366 0%, #128C7E 100%);
+            --text-primary: #1c1c1e;
+            --text-secondary: #636366;
+            --background-color-start: #fdf8ff;
+            --background-color-end: #f4f4f7;
+            --card-background: #ffffff;
+            --border-color: #ebeaed;
+        }
+
+        /* --- Reset e Estilos Globais --- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-image: radial-gradient(circle at 50% 0%, var(--background-color-start) 0%, var(--background-color-end) 100%);
+            color: var(--text-primary);
+            line-height: 1.6;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        .container {
+            width: 90%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 50px 20px;
+        }
+
+        /* --- Header (Estilo Sutil) --- */
+        .header {
+            background-color: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(10px);
+            padding: 15px 0;
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .logo-img { max-height: 40px; }
+        .nav-links { display: flex; list-style: none; gap: 25px; }
+        .nav-links a { text-decoration: none; color: var(--text-secondary); font-weight: 500; transition: color 0.3s; }
+        .nav-links a:hover { color: var(--primary-color); }
+        .header-actions { display: flex; gap: 15px; }
+        .header-actions select {
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 6px 10px;
+            background-color: transparent;
+        }
+        .mobile-menu-toggle { display: none; }
+
+        /* --- Card de Agradecimento --- */
+        .thank-you-card {
+            background: var(--card-background);
+            border-radius: 24px;
+            box-shadow: 0 20px 60px -10px rgba(108, 1, 93, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            padding: 40px 50px;
+            max-width: 680px;
+            width: 100%;
+            text-align: center;
+            animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* Conteúdo do Card */
+        .icon-container {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: var(--primary-gradient);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 0 auto 25px auto;
+            box-shadow: 0 10px 20px -5px rgba(158, 19, 92, 0.4);
+        }
+        .icon-container .thank-you-icon {
+            color: #fff;
+            width: 44px;
+            height: 44px;
+            stroke-width: 2.5;
+        }
+        .thank-you-title {
+            font-size: 2.8rem;
+            font-weight: 700;
+            margin-bottom: 12px;
+            line-height: 1.2;
+        }
+        .thank-you-subtitle {
+            font-size: 1.1rem;
+            color: var(--text-secondary);
+            max-width: 500px;
+            margin: 0 auto 35px auto;
+        }
+
+        /* Seção de Ação (CTA) */
+        .cta-section {
+            background-color: #fcfbff;
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 30px;
+            margin: 30px 0;
+        }
+        .cta-title {
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: var(--primary-color);
+            margin-bottom: 8px;
+        }
+        .cta-description {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            margin-bottom: 25px;
+        }
+        .btn-whatsapp {
+            background: var(--whatsapp-gradient);
+            color: white;
+            padding: 18px 30px;
+            border-radius: 12px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 1.1rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            transition: all 0.3s ease;
+            box-shadow: 0 8px 25px -8px #25d366;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-whatsapp:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px -8px #25d366;
+        }
+        .btn-whatsapp i {
+            width: 22px;
+            height: 22px;
+        }
+        .whatsapp-number {
+            font-size: 0.95rem;
+            color: var(--text-secondary);
+            margin-top: 20px;
+            margin-bottom: 0 !important;
+        }
+        
+        /* Botão de Voltar */
+        .btn-secondary {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            display: inline-block;
+            margin-top: 25px;
+            transition: color 0.3s;
+        }
+        .btn-secondary:hover {
+            color: var(--primary-color);
+        }
+
+        /* --- Footer --- */
+        .footer {
+            text-align: center;
+            padding: 25px 0;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        /* --- Responsividade --- */
+        @media (max-width: 768px) {
+            .nav, .header-actions {
+                display: none;
+            }
+            .mobile-menu-toggle {
+                display: block;
+            }
+            .thank-you-card {
+                padding: 30px 25px;
+            }
+            .thank-you-title {
+                font-size: 2rem;
+            }
+            .thank-you-subtitle {
+                font-size: 1rem;
+            }
+            .cta-section {
+                padding: 25px;
+            }
+            .cta-title {
+                font-size: 1.3rem;
+            }
+            .btn-whatsapp {
+                width: 100%;
+                padding: 16px;
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <a href="/guiamento"><img class="logo-img" src="https://qiblwjpijwhtlmylrlxl.supabase.co/storage/v1/object/public/logos/VPO%20Experience_1751920922845_giv-vpo-mail.gif" alt="Logo VPO Experience"></a>
+                </div>
+                <nav class="nav">
+                    <ul class="nav-links">
+                        <li><a href="index.html#services" data-i18n="nav.services">Services</a></li>
+                        <li><a href="index.html#plans" data-i18n="nav.plans">Plans</a></li>
+                        <li><a href="index.html#testimonials" data-i18n="nav.testimonials">Testimonials</a></li>
+                        <li><a href="index.html#faq" data-i18n="nav.faq">FAQ</a></li>
+                    </ul>
+                </nav>
+                <div class="header-actions">
+                    <div class="currency-selector">
+                        <select id="currency-select">
+                            <option value="USD">USD ($)</option>
+                            <option value="BRL">BRL (R$)</option>
+                            <option value="EUR">EUR (€)</option>
+                        </select>
+                    </div>
+                    <div class="language-selector">
+                        <select id="language-select">
+                            <option value="en">🇺🇸 English</option>
+                            <option value="pt">🇧🇷 Português</option>
+                            <option value="es">🇪🇸 Español</option>
+                            <option value="fr">🇫🇷 Français</option>
+                            <option value="nl">🇳🇱 Nederlands</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mobile-menu-toggle"></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="thank-you-card">
+            <div class="icon-container">
+                <i data-lucide="check" class="thank-you-icon"></i>
+            </div>
+
+            <h1 class="thank-you-title" data-i18n="obrigado.title">Thank You for Your Purchase!</h1>
+            <p class="thank-you-subtitle" data-i18n="obrigado.subtitle">
+                Your order has been confirmed. Our team is excited to help you plan your magical trip.
+            </p>
+            
+            <div class="cta-section">
+                <h2 class="cta-title" data-i18n="obrigado.action_required.title">Action Required: Start Your Setup!</h2>
+                <p class="cta-description" data-i18n="obrigado.action_required.intro">To begin the planning, please click the button below to start a conversation with our experts on WhatsApp.</p>
+                <a href="https://wa.me/13213189563?text=Hi%2C%20VPO.%20I%20just%20completed%20my%20purchase.%20Let's%20start%20the%20setup%3F" target="_blank" class="btn-whatsapp">
+                    <i data-lucide="smartphone"></i>
+                    <span data-i18n="obrigado.action_required.cta">Start Setup on WhatsApp</span>
+                </a>
+                <p class="whatsapp-number" data-i18n="obrigado.action_required.number_intro">
+                    Or add our number to your contacts: <strong>+1 (321) 318-9563</strong>
+                </p>
+            </div>
+
+            <a href="/guiamento" class="btn-secondary" data-i18n="obrigado.cta">Back to Homepage</a>
+        </div>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>© 2025 VPO Experience. Powered by Airland.</p>
+        </div>
+    </footer>
+
+    <script>
+        lucide.replace();
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const purchaseDetails = {
+                transaction_id: `VPO-${Date.now()}`,
+                value: 50.00,
+                currency: 'USD',
+                items: [{
+                    item_id: 'VPO-ORL-1DAY',
+                    item_name: '1-Day Orlando Guidance',
+                    price: 50.00,
+                    quantity: 1
+                }]
+            };
+
+            if (typeof fbq === 'function') {
+                fbq('track', 'Purchase', {
+                    value: purchaseDetails.value,
+                    currency: purchaseDetails.currency
+                });
+            }
+            if (typeof gtag === 'function') {
+                gtag('event', 'purchase', {
+                    'send_to': 'AW-17439659867',
+                    'conversion_id': '17439659867',
+                    'conversion_label': 'KuihCL-roIAbENuu8PtA',
+                    'value': purchaseDetails.value,
+                    'currency': purchaseDetails.currency,
+                    'transaction_id': purchaseDetails.transaction_id
+                });
+                gtag('event', 'purchase', {
+                    'transaction_id': purchaseDetails.transaction_id,
+                    'value': purchaseDetails.value,
+                    'currency': purchaseDetails.currency,
+                    'items': purchaseDetails.items
+                });
+            }
+        });
+    </script>
+    
+    <script src="/guiamento/js/translations.js"></script>
+    <script src="/guiamento/js/app.js"></script>
+</body>
+</html>

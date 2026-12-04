@@ -40,7 +40,7 @@ describe("verificação em duas etapas (TOTP)", () => {
     expect(sealed).not.toContain(s);
     expect(openSecret(sealed)).toBe(s);
     expect(openSecret("v1.lixo")).toBeNull();
-    expect(otpauthUrl("ana@subrinho.com.br", s)).toMatch(/^otpauth:\/\/totp\/Subrinho%3Aana%40subrinho\.com\.br\?secret=/);
+    expect(otpauthUrl("ana@subrinho.com.br", s)).toMatch(/^otpauth:\/\/totp\/VPO%3Aana%40subrinho\.com\.br\?secret=/);
   });
 });
 

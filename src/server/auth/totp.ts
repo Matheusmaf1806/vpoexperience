@@ -70,7 +70,7 @@ export function verifyTotp(secret: string, code: string, at = Date.now()): boole
   return matchTotp(secret, code, at) !== null;
 }
 
-export function otpauthUrl(account: string, secret: string, issuer = "Subrinho") {
+export function otpauthUrl(account: string, secret: string, issuer = "VPO") {
   return `otpauth://totp/${encodeURIComponent(`${issuer}:${account}`)}?secret=${secret}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }
 

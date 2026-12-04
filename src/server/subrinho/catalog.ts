@@ -1,5 +1,5 @@
 /**
- * Catálogo dos fornecedores para escolher produtos/opções nas regras de margem do Painel Subrinho.
+ * Catálogo dos fornecedores para escolher produtos/opções nas regras de margem do Painel VPO.
  * Consulta os adapters (mock ou API real) sem preço — só identificadores e nomes.
  */
 import { getAdapter } from "@/server/suppliers/registry";

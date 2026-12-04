@@ -188,7 +188,7 @@ export async function affiliateMarginOverview(tx: Tx, affiliateId: string): Prom
     .filter((r) => r.scope === "PRODUCT" || r.scope === "PRODUCT_OPTION" || r.scope === "SUPPLIER")
     .map<SpecificRuleView>((r) => {
       if (r.scope === "SUPPLIER") {
-        return { id: r.id, scope: r.scope, title: "Regra especial (definida pela Subrinho)", optionTitle: null, pct: r.marginPct, updatedAt: r.updatedAt, inCatalog: true };
+        return { id: r.id, scope: r.scope, title: "Regra especial (definida pela VPO)", optionTitle: null, pct: r.marginPct, updatedAt: r.updatedAt, inCatalog: true };
       }
       const p = catalog.find((c) => c.supplierCode === r.supplierCode && c.productId === r.productId);
       const o = r.scope === "PRODUCT_OPTION" ? p?.options.find((x) => x.optionId === r.optionId) : undefined;

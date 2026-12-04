@@ -120,7 +120,7 @@ export async function flushEmails(db: DB, opts: { sender?: EmailSender | null; l
 }
 
 /**
- * Reenvio manual (Painel Subrinho): cria uma cópia nova na fila (id novo = o provedor trata como outra
+ * Reenvio manual (Painel VPO): cria uma cópia nova na fila (id novo = o provedor trata como outra
  * mensagem; repetir o mesmo id seria ignorado pela chave de idempotência).
  */
 export async function requeueEmail(db: DB, id: string): Promise<string | null> {

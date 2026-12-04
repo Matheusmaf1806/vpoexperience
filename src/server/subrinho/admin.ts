@@ -1,4 +1,4 @@
-/** Configurações do Painel Subrinho: usuários da equipe, feriados extras e fornecedores. */
+/** Configurações do Painel VPO: usuários da equipe, feriados extras e fornecedores. */
 import { and, asc, eq, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { holidays, orderItems, orders, subrinhoUsers, suppliers } from "@/server/db/schema";

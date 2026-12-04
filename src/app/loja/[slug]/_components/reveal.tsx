@@ -1,6 +1,6 @@
 /**
  * Etiquetas que só aparecem para quem pode ver (ver _lib/insight.ts): fornecedor da oferta
- * (equipe Subrinho) e comissão da agência (ADMIN dela). Sem os dados, não renderiza nada.
+ * (equipe VPO) e comissão da agência (ADMIN dela). Sem os dados, não renderiza nada.
  */
 import { Building2, Coins } from "lucide-react";
 import { brl } from "@/lib/format";
@@ -14,7 +14,7 @@ export const pctLabel = (pct: Commission["pct"]) => `${Number(pct).toLocaleStrin
 export function SupplierTag({ name, className }: { name?: string | null; className?: string }) {
   if (!name) return null;
   return (
-    <span title="Só a equipe Subrinho vê o fornecedor" className={cn("inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-semibold text-violet-900 ring-1 ring-inset ring-violet-200", className)}>
+    <span title="Só a equipe VPO vê o fornecedor" className={cn("inline-flex items-center gap-1 rounded-full bg-violet-100 px-2.5 py-1 text-[11px] font-semibold text-violet-900 ring-1 ring-inset ring-violet-200", className)}>
       <Building2 className="h-3 w-3" aria-hidden /> {name}
     </span>
   );

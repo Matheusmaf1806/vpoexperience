@@ -15,7 +15,7 @@ type Opt = {
   adultPix: number;
   childPix: number | null;
   available: boolean;
-  /** Só vêm quando quem vê pode (decidido no servidor): fornecedor (Subrinho) e comissão (ADMIN da agência). */
+  /** Só vêm quando quem vê pode (decidido no servidor): fornecedor (VPO) e comissão (ADMIN da agência). */
   supplier?: string;
   adultCommission?: number;
   childCommission?: number | null;

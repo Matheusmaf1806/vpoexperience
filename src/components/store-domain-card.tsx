@@ -1,5 +1,5 @@
 /**
- * "Endereço da loja" (Painel do Afiliado e Painel Subrinho): subdomínio da plataforma, domínio próprio,
+ * "Endereço da loja" (Painel do Afiliado e Painel VPO): subdomínio da plataforma, domínio próprio,
  * instruções de DNS e verificação. O endereço oficial é o domínio próprio verificado; senão o subdomínio.
  */
 import { BadgeCheck, Clock, ExternalLink, Globe } from "lucide-react";
@@ -37,7 +37,7 @@ export function StoreDomainCard({ store, save, verify, readOnly, hidden = {} }: 
         </div>
         {!cfg.root && (
           <p className="rounded-2xl bg-amber-50 px-4 py-3 text-[13px] text-amber-950">
-            Os subdomínios .{root} entram no ar quando a equipe Subrinho ligar o domínio da plataforma. Até lá, a loja abre pelo endereço acima.
+            Os subdomínios .{root} entram no ar quando a equipe VPO ligar o domínio da plataforma. Até lá, a loja abre pelo endereço acima.
           </p>
         )}
 
@@ -94,7 +94,7 @@ export function StoreDomainCard({ store, save, verify, readOnly, hidden = {} }: 
                     </>
                   )}
                 </li>
-                <li>A equipe Subrinho adiciona {store.customDomain} ao projeto na Vercel (o certificado HTTPS sai sozinho).</li>
+                <li>A equipe VPO adiciona {store.customDomain} ao projeto na Vercel (o certificado HTTPS sai sozinho).</li>
                 <li>Depois, clique em Verificar domínio. Enquanto isso, a loja segue no endereço oficial acima.</li>
               </ol>
             )}

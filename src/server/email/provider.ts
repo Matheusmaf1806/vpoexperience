@@ -2,8 +2,8 @@
  * Envio de e-mail pelo Resend (https://resend.com/docs/api-reference/emails/send-email).
  * Configuração:
  *   RESEND_API_KEY  chave da API (sem ela, nada é enviado e os e-mails ficam como "não enviado" no painel)
- *   EMAIL_FROM      remetente verificado no Resend, ex.: reservas@subrinho.com.br
- * O nome do remetente é o da loja ("Viagens da Ana <reservas@subrinho.com.br>") e a resposta vai
+ *   EMAIL_FROM      remetente verificado no Resend, ex.: reservas@vpoexperience.com
+ * O nome do remetente é o da loja ("VPO Experience <reservas@vpoexperience.com>") e a resposta vai
  * para o e-mail da agência (reply-to): o cliente conversa com a agência, nunca com a plataforma.
  */
 export type OutgoingEmail = {
@@ -51,7 +51,7 @@ export function resendSender(cfg: NonNullable<ReturnType<typeof emailConfig>>, f
           "Content-Type": "application/json",
           // a mesma mensagem nunca sai duas vezes, mesmo se a tentativa for repetida
           "Idempotency-Key": msg.id,
-          "User-Agent": "Subrinho/1.0",
+          "User-Agent": "VPO/1.0",
         },
         body: JSON.stringify({
           from: fromHeader(msg.fromName, cfg.from),

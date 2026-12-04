@@ -7,7 +7,7 @@
  *  - A quinzena fecha no dia 16 (relatório do dia 1 ao 15) e no dia 1 (relatório do 16 ao fim do mês).
  *
  * Dias úteis: segunda a sexta, exceto feriados nacionais/bancários (inclui Carnaval e
- * Corpus Christi, dias sem expediente bancário) e feriados extras cadastrados no Painel Subrinho.
+ * Corpus Christi, dias sem expediente bancário) e feriados extras cadastrados no Painel VPO.
  * A data da venda é a data do PAGAMENTO no fuso America/Sao_Paulo.
  */
 import { addDays, localDate } from "@/lib/tz";

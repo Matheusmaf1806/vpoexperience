@@ -1,6 +1,6 @@
 /**
  * E-mails automáticos da plataforma. Cada função monta o e-mail com a marca da loja e grava na fila
- * (dentro da transação de quem chamou). Os textos para o cliente nunca citam fornecedor nem a Subrinho:
+ * (dentro da transação de quem chamou). Os textos para o cliente nunca citam fornecedor nem a VPO:
  * o remetente é a loja e a resposta vai para a agência.
  */
 import { and, eq, inArray } from "drizzle-orm";
@@ -39,7 +39,7 @@ export function storeBrand(store: Store): EmailBrand {
   };
 }
 
-const PLATFORM_BRAND = (): EmailBrand => ({ name: "Subrinho", color: "#E4113F", siteUrl: appUrl(), footer: ["Aviso automático da plataforma"] });
+const PLATFORM_BRAND = (): EmailBrand => ({ name: "VPO", color: "#E4113F", siteUrl: appUrl(), footer: ["Aviso automático da plataforma"] });
 
 export const orderLink = (store: Store, orderId: string, path = "") => storePublicUrl(store, `/pedido/${orderId}${path}?k=${orderAccessKey(orderId)}`);
 
@@ -75,7 +75,7 @@ export async function agencyRecipients(tx: Tx, store: Store): Promise<string[]> 
   return [...new Set([store.email, ...users.map((u) => u.email)].map(normalizeEmail).filter(isEmail))];
 }
 
-/** E-mails da equipe Subrinho por assunto (mais ALERT_EMAILS, se definido). */
+/** E-mails da equipe VPO por assunto (mais ALERT_EMAILS, se definido). */
 export async function teamRecipients(tx: Tx, topic: "issue" | "finance" | "alerts"): Promise<string[]> {
   const roles = topic === "finance" ? (["OWNER", "ADMIN", "FINANCE"] as const) : (["OWNER", "ADMIN", "SUPPORT"] as const);
   const users = await tx
@@ -89,7 +89,7 @@ export async function teamRecipients(tx: Tx, topic: "issue" | "finance" | "alert
 export async function sendToTeam(tx: Tx, topic: "issue" | "finance" | "alerts", kind: string, dedupeKey: string | null, content: EmailContent, ref: { orderId?: string | null; affiliateId?: string | null } = {}) {
   const { html, text } = renderEmail(PLATFORM_BRAND(), content);
   for (const to of await teamRecipients(tx, topic))
-    await queueEmail(tx, { kind, to, fromName: "Subrinho", subject: content.title, html, text, orderId: ref.orderId ?? null, affiliateId: ref.affiliateId ?? null, dedupeKey: dedupeKey ? `${dedupeKey}:${to}` : null });
+    await queueEmail(tx, { kind, to, fromName: "VPO", subject: content.title, html, text, orderId: ref.orderId ?? null, affiliateId: ref.affiliateId ?? null, dedupeKey: dedupeKey ? `${dedupeKey}:${to}` : null });
 }
 
 // ───────────── Pedido ─────────────
@@ -150,7 +150,7 @@ export async function notifyOrderPaid(tx: Tx, orderId: string, opts: { paidAfter
   };
   const { html, text } = renderEmail(PLATFORM_BRAND(), agencyContent);
   for (const to of await agencyRecipients(tx, store))
-    await queueEmail(tx, { kind: "order.paid.agency", to, fromName: "Subrinho", subject: agencyContent.title, html, text, affiliateId: store.id, orderId: o.id, dedupeKey: `order-paid:${o.id}:agency:${to}` });
+    await queueEmail(tx, { kind: "order.paid.agency", to, fromName: "VPO", subject: agencyContent.title, html, text, affiliateId: store.id, orderId: o.id, dedupeKey: `order-paid:${o.id}:agency:${to}` });
 
   const { autoIssueEnabled, isManualIssue } = await import("@/server/bookings/service");
   const toIssue = items.filter((i) => i.supplierStatus === "AWAITING_ISSUE" && (isManualIssue(i.supplierCode) || !autoIssueEnabled()));
@@ -159,14 +159,14 @@ export async function notifyOrderPaid(tx: Tx, orderId: string, opts: { paidAfter
       title: `Emitir: pedido ${orderNumber(o.number)} (${toIssue.length} ${toIssue.length > 1 ? "itens" : "item"})`,
       paragraphs: [`Pedido pago na loja ${store.name}. ${toIssue.length > 1 ? "Estes itens aguardam" : "Este item aguarda"} emissão no fornecedor.`],
       items: toIssue.map((i) => itemLine(i, i.supplierCode)),
-      cta: { label: "Abrir o pedido no Painel Subrinho", url: `${appUrl()}/subrinho/pedidos/${o.id}` },
+      cta: { label: "Abrir o pedido no Painel VPO", url: `${appUrl()}/painel/pedidos/${o.id}` },
     }, { orderId: o.id, affiliateId: store.id });
 
   if (opts.paidAfterCancel)
     await sendToTeam(tx, "finance", "team.paid_after_cancel", `paid-after-cancel:${o.id}`, {
       title: `Atenção: pagamento depois do cancelamento (pedido ${orderNumber(o.number)})`,
       paragraphs: [`O pedido tinha sido substituído ou cancelado e o pagamento de ${brl(o.amountCharged)} chegou mesmo assim. Confira se é preciso estornar.`],
-      cta: { label: "Abrir o pedido", url: `${appUrl()}/subrinho/pedidos/${o.id}` },
+      cta: { label: "Abrir o pedido", url: `${appUrl()}/painel/pedidos/${o.id}` },
     }, { orderId: o.id, affiliateId: store.id });
 }
 
@@ -230,7 +230,7 @@ export async function notifyBookingFailed(tx: Tx, itemId: string, message: strin
   await sendToTeam(tx, "issue", "team.booking_failed", `item-failed:${item.id}:${new Date().toISOString().slice(0, 10)}`, {
     title: `Falha na emissão: pedido ${orderNumber(o.number)}`,
     paragraphs: [`Não foi possível emitir "${item.title}" (${item.supplierCode}) da loja ${store.name}.`, message],
-    cta: { label: "Abrir o pedido", url: `${appUrl()}/subrinho/pedidos/${o.id}` },
+    cta: { label: "Abrir o pedido", url: `${appUrl()}/painel/pedidos/${o.id}` },
   }, { orderId: o.id, affiliateId: store.id });
 }
 
@@ -245,7 +245,7 @@ export async function sendPasswordReset(tx: Tx, p: { to: string; name?: string |
     note: "O link vale por 1 hora e funciona uma vez só. Se não foi você, ignore este e-mail: sua senha continua a mesma.",
   };
   const { html, text } = renderEmail(brand, content);
-  return queueEmail(tx, { kind: "auth.reset", to: p.to, toName: p.name, fromName: p.store?.name ?? "Subrinho", replyTo: p.store?.email ?? null, subject: content.title, html, text, affiliateId: p.store?.id ?? null });
+  return queueEmail(tx, { kind: "auth.reset", to: p.to, toName: p.name, fromName: p.store?.name ?? "VPO", replyTo: p.store?.email ?? null, subject: content.title, html, text, affiliateId: p.store?.id ?? null });
 }
 
 // ───────────── Carrinho abandonado ─────────────

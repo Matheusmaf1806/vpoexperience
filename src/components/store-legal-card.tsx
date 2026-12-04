@@ -1,5 +1,5 @@
 /**
- * "Dados legais e rastreamento" da loja (Painel do Afiliado e Painel Subrinho): endereço e Cadastur no
+ * "Dados legais e rastreamento" da loja (Painel do Afiliado e Painel VPO): endereço e Cadastur no
  * rodapé e nas páginas legais, observações da política de cancelamento e os IDs do Pixel da Meta e do
  * Google Analytics 4 (carregados só com o consentimento de cookies do cliente).
  */

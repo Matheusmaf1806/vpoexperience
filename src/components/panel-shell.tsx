@@ -10,7 +10,7 @@ import { MeshBackground } from "./mesh-background";
 export type NavItem = { href: string; label: string; icon?: ReactNode; exact?: boolean };
 
 /**
- * Estrutura dos painéis (Subrinho e Afiliado) em vidro ("liquid glass"): fundo com gradiente vivo
+ * Estrutura dos painéis (VPO e Afiliado) em vidro ("liquid glass"): fundo com gradiente vivo
  * nas cores da marca, menu lateral flutuante translúcido e conteúdo em cartões de vidro (os
  * componentes do kit viram vidro dentro de `.glass-ui` — ver globals.css).
  */

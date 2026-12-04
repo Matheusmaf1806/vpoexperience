@@ -1,6 +1,6 @@
 /**
  * White-label: identidade visual de cada loja (cores, fonte, logos, hero, rodapé).
- * Usado pelo Painel do Afiliado (ADMIN) e pelo Painel Subrinho.
+ * Usado pelo Painel do Afiliado (ADMIN) e pelo Painel VPO.
  */
 import { eq } from "drizzle-orm";
 import type { Tx } from "@/server/db";

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FlightPath, SubrinhoLogo, SubrinhoSymbol } from "./brand";
+import { VpoLogo, VpoPrint } from "./brand";
 import { cn } from "./ui";
 import { MeshBackground } from "./mesh-background";
 import { dailyBackdrop } from "@/lib/images";
@@ -28,7 +28,7 @@ export function AuthSplit({
     <div className="glass-ui relative grid min-h-screen gap-3 p-3 lg:grid-cols-[1fr_1.05fr]">
       <MeshBackground image={dailyBackdrop()} />
       <section className="glass glass-edge flex flex-col justify-between rounded-[2.5rem] px-6 py-6 sm:px-10 lg:px-16 lg:py-10">
-        <SubrinhoLogo size="md" />
+        <VpoLogo tone="dark" animate className="h-14 w-auto" />
         <div className="my-14 w-full max-w-md" data-enter>
           <span className="inline-flex rounded-full bg-white/70 px-3.5 py-1.5 text-[12px] font-semibold uppercase tracking-[0.12em] text-muted ring-1 ring-white/80">{label}</span>
           <h1 className="display mt-6 text-[clamp(2.75rem,5vw,4.5rem)] text-ink">{title}</h1>
@@ -37,7 +37,7 @@ export function AuthSplit({
         </div>
         <p className="text-[13px] text-muted">{footnote}</p>
       </section>
-      <section className={cn("relative hidden overflow-hidden rounded-[2.5rem] lg:block", tone === "dark" ? "glass-dark" : "bg-brand")}>
+      <section className={cn("relative hidden overflow-hidden rounded-[2.5rem] lg:block", "bg-ink")}>
         {image && (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -45,8 +45,7 @@ export function AuthSplit({
             <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
           </>
         )}
-        {!image && <SubrinhoSymbol className="absolute -right-24 -top-16 h-[115%] w-auto text-white/[0.06]" />}
-        <FlightPath className="absolute right-10 top-10 h-28 w-56 text-white/50" />
+        {!image && <VpoPrint animate="draw" stagger={110} delay={300} className="absolute -right-16 top-10 h-[78%] w-auto opacity-90" />}
         <div className="absolute inset-x-0 bottom-0 p-12 text-white xl:p-16">
           <p className="display text-[clamp(3rem,5.2vw,5.5rem)]">{blockTitle}</p>
         </div>

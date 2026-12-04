@@ -1,6 +1,6 @@
 /**
  * Sessões dos 3 tipos de usuário:
- *  - "subrinho": equipe Subrinho (Painel Subrinho)
+ *  - "subrinho": equipe VPO (Painel VPO)
  *  - "afiliado": usuários do afiliado (Painel do Afiliado)
  *  - "loja": cliente da loja OU usuário do afiliado logado na loja (modo ADMIN)
  */
@@ -68,7 +68,7 @@ export const readSession = cache(async (realm: Realm) => {
   return row ?? null;
 });
 
-// ───────────── Subrinho ─────────────
+// ───────────── VPO ─────────────
 
 export const currentSubrinhoUser = cache(async () => {
   const s = await readSession("subrinho");
@@ -81,7 +81,7 @@ export type SubrinhoUser = NonNullable<Awaited<ReturnType<typeof currentSubrinho
 
 export async function requireSubrinhoUser(roles?: SubrinhoUser["role"][]) {
   const u = await currentSubrinhoUser();
-  if (!u) redirect("/subrinho/login");
+  if (!u) redirect("/painel/login");
   if (roles && !roles.includes(u.role) && u.role !== "OWNER") throw new Error("Sem permissão para esta ação");
   return u;
 }

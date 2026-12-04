@@ -1,4 +1,4 @@
-/** Indicadores do Painel Subrinho (somente leitura). */
+/** Indicadores do Painel VPO (somente leitura). */
 import { and, asc, count, eq, gte, isNull, lt, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { affiliates, fortnightReports, orders, payouts } from "@/server/db/schema";

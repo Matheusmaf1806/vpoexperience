@@ -1,8 +1,8 @@
 /**
  * Leitura de pedidos.
- * - Painel Subrinho: vê TUDO.
+ * - Painel VPO: vê TUDO.
  * - Painel do Afiliado: vê apenas o que é dele (valor pago, margem/comissão dele, repasse).
- *   NUNCA expõe custo, câmbio, margem/NET Subrinho ou dados do fornecedor.
+ *   NUNCA expõe custo, câmbio, margem/NET VPO ou dados do fornecedor.
  */
 import { and, asc, desc, eq, gte, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "@/server/db";
@@ -47,7 +47,7 @@ function filterConds(f: OrderFilters): SQL[] {
   return conds;
 }
 
-// ───────────── Subrinho ─────────────
+// ───────────── VPO ─────────────
 
 export async function listOrdersForSubrinho(tx: Tx, f: OrderFilters) {
   const conds = filterConds(f);

@@ -1,4 +1,4 @@
-/** Cupons — leituras complementares do Painel Subrinho. */
+/** Cupons — leituras complementares do Painel VPO. */
 import { desc, eq, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { affiliates, orders } from "@/server/db/schema";

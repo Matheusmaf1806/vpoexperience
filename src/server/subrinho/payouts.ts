@@ -1,4 +1,4 @@
-/** Repasses — leituras do Painel Subrinho (com dados bancários do afiliado para o financeiro). */
+/** Repasses — leituras do Painel VPO (com dados bancários do afiliado para o financeiro). */
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { affiliates, payouts, subrinhoUsers } from "@/server/db/schema";

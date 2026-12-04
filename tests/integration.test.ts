@@ -1,6 +1,6 @@
 /**
  * Teste de integração (PostgreSQL real). Rode com:
- *   TEST_DATABASE_URL=postgres://subrinho:subrinho@localhost:5432/subrinho_test npm test
+ *   TEST_DATABASE_URL=postgres://vpo:vpo@localhost:5432/vpo_test npm test
  * Sem TEST_DATABASE_URL o teste é ignorado.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -8,8 +8,6 @@ import type { BookItem, BookContext, BookingResult } from "@/server/suppliers/ty
 
 // Fornecedor "real" de teste (LIVE_TEST) para a emissão controlada de reservas; os demais seguem o registro.
 const liveBook = vi.hoisted(() => ({ calls: [] as { item: unknown; ctx: unknown }[], impl: null as null | ((item: unknown) => Promise<unknown>) }));
-// MAPRO de verdade (adaptador real) com respostas no formato da API — sem rede.
-const mapro = vi.hoisted(() => ({ calls: [] as { method: string; path: string; body?: unknown }[], total: "2074.17", created: false, canceled: false }));
 // Master Vacation Home de verdade (adaptador real, reserva manual) com respostas no formato da API — sem rede.
 const mvh = vi.hoisted(() => ({ calls: [] as string[], total: "2595.30", api: false, queueDone: false }));
 vi.mock("@/server/suppliers/registry", async (orig) => {
@@ -34,48 +32,9 @@ vi.mock("@/server/suppliers/registry", async (orig) => {
       return { bookingRef: "LIVE-1", status: "CONFIRMED", payload: { hotelConfirmation: "H-1" } };
     },
   };
-  const { createMaproAdapter } = await import("@/server/suppliers/mapro/adapter");
-  const HOUSE_ID = "01HOUSEAUDIT0000000000001";
-  const ULID = "01KHER11D0PP9MQMBCY7SB2DYG";
-  const quote = () => ({
-    currency: "USD",
-    summary: { subtotal: "1875.04", tax_total: "199.13", discount_total: "0.00", grand_total: mapro.total },
-    rent: { base_amount: "858.00" },
-    services: [
-      { name: "Cleaning", base_amount: "700.00" },
-      { name: "Handyman", base_amount: "100.00" },
-      { name: "Linen", base_amount: "35.00" },
-      { name: "Processing Fee", base_amount: "182.04" },
-    ],
-  });
-  const house = { id: HOUSE_ID, alias: "AUD 1", title: { en: "Audit Villa" }, bedrooms: 5, bathrooms: 4, maxOccupancy: 10, propertyType: "house", checkinTime: "16:00:00", checkoutTime: "10:00:00", address: { city: "Kissimmee", state: "FL", fullAddress: "1 Audit Way, Kissimmee, FL", latitude: 28.3, longitude: -81.6 }, amenities: ["amenity_private_pool"], resort: { title: "Windsor Hills" }, mainPhoto: { preview: "https://img.test/a.jpg" }, photos: [{ preview: "https://img.test/a.jpg" }] };
-  const reservation = () => ({ propertyId: HOUSE_ID, reservationId: ULID, status: mapro.canceled ? "Canceled" : "Confirmed", isCanceled: mapro.canceled, referenceCode: "6529537", channel: { name: "Website" }, arrival: "", departure: "", doorCode: "4821", wifiName: "Villa", wifiPassword: "magic", currency: "USD", amountTotal: "2070.00" });
-  const maproAdapter = createMaproAdapter(
-    { token: "t", baseUrl: "https://mapro.test" },
-    {
-      freeCancelDays: 30,
-      transport: async (req) => {
-        const u = new URL(req.url);
-        const body = req.body ? JSON.parse(req.body) : undefined;
-        mapro.calls.push({ method: req.method, path: `${u.pathname}${u.search}`, body });
-        const json = (v: unknown, status = 200) => ({ status, body: JSON.stringify(v) });
-        if (u.pathname === "/v1/whoami") return json({ status: 1, integration: "Website", customer_id: "C1", customer_name: "Orlando Homes LLC" });
-        if (u.pathname === "/v1/quote") return json({ status: 1, quote: [{ ...house, quote: quote() }], paginanation: { hasNextPage: false } });
-        if (u.pathname === `/v1/properties/${HOUSE_ID}`) return json({ status: 1, property: house });
-        if (u.pathname === "/v1/reservations" && req.method === "GET") return json({ status: 1, reservations: [] });
-        if (u.pathname === "/v1/reservations" && req.method === "POST") {
-          mapro.created = true;
-          return json({ status: 1, reservation_id: "6529537", reservation_ulid: ULID });
-        }
-        if (u.pathname === `/v1/reservations/${ULID}` && req.method === "GET") return json({ status: 1, reservation: reservation() });
-        if (u.pathname === `/v1/reservations/${ULID}` && req.method === "DELETE") {
-          mapro.canceled = true;
-          return json({ status: 1, msg: "Reservation #6529537 canceled!", reservation_id: "6529537", reservation_ulid: ULID });
-        }
-        return json({ error: "not-found", message: `rota inesperada ${req.method} ${u.pathname}` }, 404);
-      },
-    },
-  );
+  // ingressos simulados: só para os testes do motor de preço/carrinho (a loja da VPO vende só casas)
+  const { createTicketsMock, NADIO_CATALOG } = await import("@/server/suppliers/mock/tickets");
+  const tickets = createTicketsMock({ code: "NADIO", name: "Nadio", currency: "USD", catalog: NADIO_CATALOG });
   const { createMvhAdapter } = await import("@/server/suppliers/mvh/adapter");
   const mvhHouse = { unit_id: 398103, name: "Audit Pool Home", headline: "Audit Pool Home", community_name: "Windsor Hills", property_type: "house", bedrooms: 5, bathrooms: 4, sleeps: 10, private_pool: 1, city: "Kissimmee", state: "FL", latitude: 28.33, longitude: -81.59, pricing: { minimum_nights_stay: 3 } };
   const mvhTransport = async (req: { url: string; method: string }) => {
@@ -101,8 +60,8 @@ vi.mock("@/server/suppliers/registry", async (orig) => {
   const mvhApiAdapter = createMvhAdapter(mvhCfg, { sleep: async () => {}, bookingWaitMs: 1, transport: mvhTransport });
   return {
     ...real,
-    getAdapter: (code: string) => (code === "LIVE_TEST" ? fake : code === "MAPRO" ? maproAdapter : code === "MASTER_VACATION_HOME" ? (mvh.api ? mvhApiAdapter : mvhAdapter) : real.getAdapter(code)),
-    isLiveSupplier: (code: string) => code === "LIVE_TEST" || code === "MAPRO" || code === "MASTER_VACATION_HOME" || real.isLiveSupplier(code),
+    getAdapter: (code: string) => (code === "LIVE_TEST" ? fake : code === "NADIO" ? tickets : code === "MASTER_VACATION_HOME" ? (mvh.api ? mvhApiAdapter : mvhAdapter) : real.getAdapter(code)),
+    isLiveSupplier: (code: string) => code === "LIVE_TEST" || code === "MASTER_VACATION_HOME" || real.isLiveSupplier(code),
   };
 });
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -167,7 +126,12 @@ describe.skipIf(!url)("fluxo completo (integração)", () => {
     await db.execute(sql`create schema public`);
     await migrate(db, { migrationsFolder: "./drizzle" });
 
-    await db.insert(schema.suppliers).values(SUPPLIERS.map(({ ref: _ref, ...s }) => s));
+    await db.insert(schema.suppliers).values([
+      ...SUPPLIERS.map(({ ref: _ref, ...s }) => s),
+      // fornecedores de teste do motor de preço (fora da loja)
+      { code: "NADIO", name: "Nadio", category: "TICKETS" as const, defaultCurrency: "USD" as const, notes: "teste" },
+      { code: "LIVE_TEST", name: "Hotel de teste", category: "LODGING" as const, defaultCurrency: "USD" as const, notes: "teste" },
+    ]);
     await recordFxRate(db, { currency: "USD", rate: "4.93", source: "test" });
     await recordFxRate(db, { currency: "EUR", rate: "5.40", source: "test" });
     const staff = await createSubrinhoUser(db, { name: "Staff", email: "staff@test.com", password: "12345678", role: "OWNER" });
@@ -310,14 +274,14 @@ describe.skipIf(!url)("fluxo completo (integração)", () => {
     expect((results.find((r) => r.status === "rejected") as PromiseRejectedResult).reason).toBeInstanceOf(BookingIssueError);
 
     const sent = liveBook.calls[0] as { item: BookItem; ctx: BookContext };
-    expect(sent.item.reference).toBe(`SUB${order.number}-1`);
+    expect(sent.item.reference).toBe(`VPO${order.number}-1`);
     expect(sent.item.maxCost).toEqual({ currency: "USD", amount: "184.8800" });
     expect(sent.item.serviceEndDate).toBe(addDays(todayLocal(), 63));
     expect(sent.ctx.travelers.map((t) => t.type)).toEqual(["ADULT", "ADULT", "CHILD"]);
 
     const [done] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.id, item.id));
     expect(done).toMatchObject({ supplierStatus: "CONFIRMED", supplierBookingRef: "LIVE-1" });
-    expect(done.supplierPayload).toMatchObject({ reference: `SUB${order.number}-1`, hotelConfirmation: "H-1", issuedBy: expect.any(String) });
+    expect(done.supplierPayload).toMatchObject({ reference: `VPO${order.number}-1`, hotelConfirmation: "H-1", issuedBy: expect.any(String) });
 
     // de novo: já reservado, não chama o fornecedor
     const again = await issueItemBooking(item.id, { type: "SUBRINHO", name: "Staff" }, db);
@@ -380,7 +344,7 @@ describe.skipIf(!url)("fluxo completo (integração)", () => {
     expect(r).toMatchObject({ status: "CONFIRMED", bookingRef: "MVH-88123" });
     const [done] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.id, oi.id));
     expect(done).toMatchObject({ supplierStatus: "CONFIRMED", supplierBookingRef: "MVH-88123" });
-    expect(done.supplierPayload).toMatchObject({ manual: true, reference: `SUB${order.number}-1`, bookedPrice: "2600.00", costAboveSold: true, manualNote: "Confirmado por e-mail", issuedBy: "Staff" });
+    expect(done.supplierPayload).toMatchObject({ manual: true, reference: `VPO${order.number}-1`, bookedPrice: "2600.00", costAboveSold: true, manualNote: "Confirmado por e-mail", issuedBy: "Staff" });
     // registrar de novo não sobrescreve
     await expect(registerManualBooking(oi.id, { name: "Staff" }, { bookingRef: "OUTRO-1" }, db)).rejects.toThrow(/já tem reserva/);
     const events = await db.select().from(schema.orderEvents).where(eq(schema.orderEvents.orderId, order.id));
@@ -409,7 +373,7 @@ describe.skipIf(!url)("fluxo completo (integração)", () => {
       expect(s).toMatchObject({ status: "CONFIRMED", bookingRef: "HMNINT0001" });
       const [done] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.id, oi.id));
       expect(done).toMatchObject({ supplierStatus: "CONFIRMED", supplierBookingRef: "HMNINT0001" });
-      expect(done.supplierPayload).toMatchObject({ reference: `SUB${order.number}-1`, correlationId: "corr-int", reservationId: "900000777" });
+      expect(done.supplierPayload).toMatchObject({ reference: `VPO${order.number}-1`, correlationId: "corr-int", reservationId: "900000777" });
     } finally {
       mvh.api = false;
     }
@@ -420,95 +384,20 @@ describe.skipIf(!url)("fluxo completo (integração)", () => {
    * alterada pelo ADMIN → cupons das duas camadas → pedido → pagamento → repasse, conferindo cada
    * valor gravado com um recálculo independente.
    */
-  it("auditoria casas (MAPRO real): cotação → margem alterada → cupons → checkout → pago → emissão → voucher → cancelamento", async () => {
-    await createCoupon(db, "SUBRINHO", { code: "CASA50", discountType: "FIXED", amountOff: "50", categories: ["HOUSES"] }, { type: "SUBRINHO", id: staffId });
-    const { customer } = await findOrCreateCustomer(db, affiliateId, { name: "Maria da Silva", email: "maria@casa.com", phone: "(11) 98888-1111", password: "12345678" });
-    const checkIn = addDays(todayLocal(), 60);
-    const checkOut = addDays(todayLocal(), 65);
-    const q = await getAdapter("MAPRO").quote({ productId: "01HOUSEAUDIT0000000000001", checkIn, checkOut, pax: { adults: 4, children: 2 } });
-    expect(q.lines.reduce((t, l) => t + Number(l.unitCost) * l.quantity, 0).toFixed(2)).toBe("2074.17");
-
-    const cart = await createCart(db, affiliateId, { type: "CUSTOMER", id: customer.id });
-    const item = await addQuoteToCart(db, cart, q);
-    await setAffiliateMarginOverride(db, cart, item.id, "8", adminUser);
-    await applyCouponToCart(db, cart, "casa50");
-    const view = (await loadCartView(db, cart.token, affiliateId))!;
-    const quotesBefore = mapro.calls.filter((c) => c.path.startsWith("/v1/quote")).length;
-    const { order } = await placeOrder(db, {
-      cart,
-      customer,
-      payer: { name: "Maria da Silva", email: "maria@casa.com" },
-      travelers: [{ name: "Maria da Silva" }, { name: "João Silva" }],
-      paymentMethod: "PIX",
-      installments: 1,
-    });
-    // o checkout consultou a administradora de novo (preço igual → segue)
-    expect(mapro.calls.filter((c) => c.path.startsWith("/v1/quote")).length).toBeGreaterThan(quotesBefore);
-    const paid = await markOrderPaid(db, order.id, { paidAt: new Date() });
-    const [oi] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id));
-
-    // valores gravados = recálculo independente; custo = total da administradora
-    expect(oi.costCurrency).toBe("USD");
-    expect(Number(oi.costForeign)).toBe(2074.17);
-    expect(oi.costBrl).toBe("10225.66"); // 2.074,17 × 4,93
-    expect(oi.affiliateMarginPct).toBe("8.0000");
-    expect(oi.affiliateMarginSource).toBe("OVERRIDE");
-    expect(oi.subrinhoDiscount).toBe("50.00");
-    const base = priceItem({ costCurrency: oi.costCurrency, lines: oi.lines, fxRate: oi.fxRate, subrinhoMarginPct: oi.subrinhoMarginPct, affiliateMarginPct: oi.affiliateMarginPct, installmentFeePct: oi.installmentFeePct });
-    const f = applyDiscounts(base, { subrinho: oi.subrinhoDiscount, affiliate: oi.affiliateDiscount });
-    expect(f.finalPix.toFixed(2)).toBe(oi.finalPix);
-    expect(f.subrinhoRevenue.toFixed(2)).toBe(oi.subrinhoRevenue);
-    expect(f.affiliateCommission.toFixed(2)).toBe(oi.affiliateCommission);
-    expect(view.priced.totals.pix.toFixed(2)).toBe(paid.totalPix); // o carrinho mostrou o que foi cobrado
-    expect(paid.amountCharged).toBe(oi.finalPix);
-    expect(oi.details).toMatchObject({ cancellation: expect.stringMatching(/^Cancelamento grátis até/), propertyManager: "Orlando Homes LLC", checkinTime: "16h" });
-
-    // pago → aguardando emissão (nada é reservado sozinho)
-    expect(oi.supplierStatus).toBe("AWAITING_ISSUE");
-    expect(mapro.created).toBe(false);
-
-    // emissão: reserva na administradora com o hóspede responsável e o teto de custo vendido
-    const r = await issueItemBooking(oi.id, { type: "SUBRINHO", id: staffId, name: "Staff" }, db);
-    expect(r).toMatchObject({ status: "CONFIRMED", bookingRef: "6529537" });
-    const post = mapro.calls.find((c) => c.method === "POST")!;
-    expect(post.body).toEqual({ property_id: "01HOUSEAUDIT0000000000001", checkin: checkIn, checkout: checkOut, coupon: "", guest: { first_name: "Maria da", last_name: "Silva", email: "maria@casa.com", phone: "+5511988881111", state_code: "BR" } });
-    const [issued] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.id, oi.id));
-    expect(issued.supplierPayload).toMatchObject({ reservationUlid: "01KHER11D0PP9MQMBCY7SB2DYG", referenceCode: "6529537", voucher: { access: { doorCode: "4821", wifiName: "Villa", wifiPassword: "magic" } } });
-    // emitir de novo não reserva outra vez
-    await issueItemBooking(oi.id, { type: "SUBRINHO", id: staffId, name: "Staff" }, db);
-    expect(mapro.calls.filter((c) => c.method === "POST")).toHaveLength(1);
-
-    // cancelamento pelo painel usa o ULID gravado
-    const c = await cancelItemBooking(oi.id, { id: staffId, name: "Staff" }, { simulate: false }, db);
-    expect(c.status).toBe("CANCELLED");
-    expect(mapro.calls.at(-1)).toMatchObject({ method: "DELETE", path: "/v1/reservations/01KHER11D0PP9MQMBCY7SB2DYG" });
-    const events = await db.select().from(schema.orderEvents).where(eq(schema.orderEvents.orderId, order.id));
-    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(["BOOKING_REQUESTED", "BOOKING_CONFIRMED", "BOOKING_CANCELLED"]));
-    // a página do pedido no Painel Subrinho abre depois da emissão/cancelamento e mostra quem fez
-    const [fullOrder] = await db.select().from(schema.orders).where(eq(schema.orders.id, order.id));
-    const items = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id));
-    const extras = await orderDetailExtras(db, fullOrder, items, events as { data: Record<string, unknown> }[]);
-    expect(extras.staffNames.get(staffId)).toBe("Staff");
-    // eventos antigos (nome no lugar do id) também não quebram a página
-    await expect(orderDetailExtras(db, fullOrder, items, [{ data: { by: "Equipe Subrinho" } }])).resolves.toBeTruthy();
-
-    // a agência não vê custo, margem Subrinho nem dados do fornecedor (códigos de acesso ficam no voucher do cliente)
-    const aff = JSON.stringify(await getOrderForAffiliate(db, affiliateId, order.id));
-    for (const forbidden of ["costBrl", "netSubrinho", "supplierPayload", "doorCode", "reservationUlid"]) expect(aff).not.toContain(forbidden);
-  });
-
   it("pagamento simulado (sem gateway) nunca vira reserva real no fornecedor", async () => {
     const { customer } = await findOrCreateCustomer(db, affiliateId, { name: "Teste Simulado", email: "sim@casa.com", phone: "11955554444", password: "12345678" });
-    const q = await getAdapter("MAPRO").quote({ productId: "01HOUSEAUDIT0000000000001", checkIn: addDays(todayLocal(), 80), checkOut: addDays(todayLocal(), 84), pax: { adults: 2, children: 0 } });
+    mvh.api = true;
+    const q = await getAdapter("MASTER_VACATION_HOME").quote({ productId: "398103", checkIn: addDays(todayLocal(), 80), checkOut: addDays(todayLocal(), 84), pax: { adults: 2, children: 0 } });
     const cart = await createCart(db, affiliateId, { type: "CUSTOMER", id: customer.id });
     await addQuoteToCart(db, cart, q);
     const { order } = await placeOrder(db, { cart, customer, payer: { name: "Teste Simulado", email: "sim@casa.com" }, travelers: [{ name: "Teste Simulado" }], paymentMethod: "PIX", installments: 1 });
     await markOrderPaid(db, order.id, { paidAt: new Date(), data: { simulated: true } });
     const [oi] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id));
-    const posts = mapro.calls.filter((c) => c.method === "POST").length;
+    const posts = mvh.calls.filter((c) => c === "/api/v1/internal/reservations").length;
     await expect(issueItemBooking(oi.id, { type: "SUBRINHO", id: staffId, name: "Staff" }, db)).rejects.toThrow(/Pagamento simulado/);
     await autoIssueOrder(order.id, db);
-    expect(mapro.calls.filter((c) => c.method === "POST").length).toBe(posts);
+    expect(mvh.calls.filter((c) => c === "/api/v1/internal/reservations").length).toBe(posts);
+    mvh.api = false;
     const { bookingsNeedingAction } = await import("@/server/bookings/service");
     expect((await bookingsNeedingAction(db, 100)).items.some((x) => x.itemId === oi.id)).toBe(false);
     // sem dinheiro real, sem repasse ao afiliado
@@ -520,20 +409,22 @@ describe.skipIf(!url)("fluxo completo (integração)", () => {
 
   it("casas: administradora subiu o preço depois do pagamento → não reserva e registra o motivo", async () => {
     const { customer } = await findOrCreateCustomer(db, affiliateId, { name: "Carla Souza", email: "carla@casa.com", phone: "11977776666", password: "12345678" });
-    mapro.total = "2074.17";
-    mapro.calls.length = 0;
-    const q = await getAdapter("MAPRO").quote({ productId: "01HOUSEAUDIT0000000000001", checkIn: addDays(todayLocal(), 70), checkOut: addDays(todayLocal(), 74), pax: { adults: 2, children: 0 } });
+    mvh.api = true;
+    mvh.total = "2595.30";
+    const q = await getAdapter("MASTER_VACATION_HOME").quote({ productId: "398103", checkIn: addDays(todayLocal(), 70), checkOut: addDays(todayLocal(), 77), pax: { adults: 2, children: 0 } });
     const cart = await createCart(db, affiliateId, { type: "CUSTOMER", id: customer.id });
     await addQuoteToCart(db, cart, q);
     const { order } = await placeOrder(db, { cart, customer, payer: { name: "Carla Souza", email: "carla@casa.com" }, travelers: [{ name: "Carla Souza" }], paymentMethod: "PIX", installments: 1 });
     await markOrderPaid(db, order.id, { paidAt: new Date() });
     const [oi] = await db.select().from(schema.orderItems).where(eq(schema.orderItems.orderId, order.id));
-    mapro.total = "2150.00";
+    mvh.calls.length = 0;
+    mvh.total = "2700.00";
     const r = await issueItemBooking(oi.id, { type: "SUBRINHO", id: staffId, name: "Staff" }, db);
     expect(r.status).toBe("BOOKING_FAILED");
-    expect(r.message).toMatch(/aumentou o preço \(USD 2150.00 > vendido 2074.17\)/);
-    expect(mapro.calls.some((c) => c.method === "POST")).toBe(false);
-    mapro.total = "2074.17";
+    expect(r.message).toMatch(/aumentou o preço/);
+    expect(mvh.calls.includes("/api/v1/internal/reservations")).toBe(false);
+    mvh.total = "2595.30";
+    mvh.api = false;
   });
 
   it("auditoria: hotel com preço mínimo + override de margem + cupons, do carrinho ao banco", async () => {
@@ -689,7 +580,7 @@ describe.skipIf(!url)("fluxo completo (integração)", () => {
     const pp = fakePaypal({ declineOnce: true });
     const id = await createPaypalCheckout(db, order, { brandName: "Viagens da Ana" }, pp.client);
     const sent = JSON.parse(pp.calls.find((c) => c.path === "/v2/checkout/orders")!.body!);
-    expect(sent.purchase_units[0]).toMatchObject({ custom_id: order.id, invoice_id: `SUB${order.number}`, amount: { currency_code: "BRL", value: Number(order.amountCharged).toFixed(2) } });
+    expect(sent.purchase_units[0]).toMatchObject({ custom_id: order.id, invoice_id: `VPO${order.number}`, amount: { currency_code: "BRL", value: Number(order.amountCharged).toFixed(2) } });
     expect(JSON.stringify(sent)).not.toMatch(/NADIO|disney/i); // nada do fornecedor no PayPal
     const [o1] = await db.select().from(schema.orders).where(eq(schema.orders.id, order.id));
     expect(o1.paymentRef).toBe(id);

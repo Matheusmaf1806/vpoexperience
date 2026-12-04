@@ -14,9 +14,9 @@ export default async function CartRedirect({ params }: { params: Promise<{ slug:
     <main className="mx-auto max-w-3xl px-4 py-16">
       <EmptyState
         icon={<ShoppingCart className="h-12 w-12" />}
-        title="Seu carrinho está vazio"
-        description="Escolha ingressos, hotéis, casas, seguro viagem ou chip: tudo vai para o mesmo carrinho."
-        action={<ButtonLink href={(sb || "/")} variant="dark" size="lg">Começar a montar a viagem →</ButtonLink>}
+        title="Nenhuma casa reservada ainda"
+        description="Escolha a casa e as datas: o preço total, com limpeza e impostos, aparece na hora."
+        action={<ButtonLink href={`${sb}/casas`} variant="dark" size="lg">Ver as casas →</ButtonLink>}
       />
     </main>
   );

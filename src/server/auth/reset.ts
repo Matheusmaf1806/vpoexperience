@@ -1,5 +1,5 @@
 /**
- * "Esqueci minha senha" das três áreas: equipe Subrinho, agência (Painel do Afiliado) e cliente da loja.
+ * "Esqueci minha senha" das três áreas: equipe VPO, agência (Painel do Afiliado) e cliente da loja.
  * O link vai por e-mail, vale 1 hora e funciona uma vez; só o hash do token fica no banco. A resposta
  * é sempre a mesma (não revela se o e-mail tem conta). Ao trocar a senha, todas as sessões daquela
  * conta são encerradas.
@@ -19,7 +19,7 @@ type Store = typeof affiliates.$inferSelect;
 
 const RESET_TTL_MS = 60 * 60_000;
 const USER_TYPE: Record<ResetRealm, UserType> = { subrinho: "SUBRINHO", afiliado: "AFFILIATE", loja: "CUSTOMER" };
-const AREA: Record<ResetRealm, string> = { subrinho: "Painel Subrinho", afiliado: "Painel do Afiliado", loja: "sua conta na loja" };
+const AREA: Record<ResetRealm, string> = { subrinho: "Painel VPO", afiliado: "Painel do Afiliado", loja: "sua conta na loja" };
 
 export class ResetError extends Error {}
 

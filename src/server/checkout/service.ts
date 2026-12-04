@@ -340,7 +340,7 @@ export async function markOrderPaid(tx: Tx, orderId: string, p: { paidAt: Date; 
 
   // Emissão/reserva nos fornecedores.
   // Fornecedor real: o item fica "Aguardando emissão" e a reserva é feita fora desta transação
-  // (src/server/bookings/service.ts — painel Subrinho ou emissão automática com gateway real).
+  // (src/server/bookings/service.ts — painel VPO ou emissão automática com gateway real).
   // Catálogo simulado: "reserva" instantânea, sem efeito externo.
   const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, orderId));
   for (const it of items) {

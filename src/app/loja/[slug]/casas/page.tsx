@@ -1,191 +1,199 @@
 import Link from "next/link";
 import { db } from "@/server/db";
 import { productRef } from "@/server/suppliers/refs";
-import { searchCatalog } from "@/server/catalog";
-import { adaptersFor } from "@/server/suppliers/registry";
+import { houseShowcase, housesPending, searchCatalog } from "@/server/catalog";
 import { SupplierError } from "@/server/suppliers/types";
-import { Alert, ButtonLink } from "@/components/ui";
-import { date } from "@/lib/format";
-import { addDays, daysBetween } from "@/lib/tz";
+import { Alert } from "@/components/ui";
+import { VpoPrint, VpoPrintLines } from "@/components/brand";
+import { brl } from "@/lib/format";
+import { daysBetween } from "@/lib/tz";
 import { categoryAvailable } from "../_lib/categories";
 import { ComingSoon } from "../_components/coming-soon";
 import { getStore, getStorePricing, storeBase } from "../_lib/store";
-import { explicitFrom, quickContext } from "../_lib/quick";
 import { storeInsight } from "../_lib/insight";
 import { LodgingSearch } from "../_components/search-forms";
 import { parseSearch, supplierParams, toQuery } from "../_components/search-params";
-import { ListingHeader, NoResults } from "../_components/listing";
-import { ProductCard } from "../_components/product-card";
+import { HouseCard } from "../_components/house-card";
+import { HouseFilters } from "../_components/house-filters";
+import { HouseMapView } from "../_components/house-map-view";
+import { AutoRefresh } from "../_components/auto-refresh";
 import { MobileSearchToggle } from "../_components/search-toggle";
+import { applyHouseFilters, communitiesOf, countBy, filtersQuery, parseHouseFilters } from "../_lib/houses";
 
-export const metadata = { title: "Casas" };
-// Cotação de todas as casas disponíveis nas datas (a administradora calcula aluguel + taxas + impostos).
+export const metadata = { title: "Casas em Orlando" };
+// Com datas: cotação de todas as casas livres no período (a administradora calcula aluguel + taxas + impostos).
 export const maxDuration = 60;
 
 const PAGE_SIZE = 24;
+/** "R$ 2.405" (pino do mapa). */
+const brlShort = (v: { toNumber(): number }) => `R$ ${Math.round(v.toNumber()).toLocaleString("pt-BR")}`;
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" }).replace(".", "");
-
-type Filters = { ordem: "preco" | "preco-desc" | "quartos"; quartos: number; piscina: boolean };
-
-function parseFilters(raw: Record<string, string>): Filters {
-  const ordem = raw.ordem === "preco-desc" || raw.ordem === "quartos" ? raw.ordem : "preco";
-  const quartos = [2, 3, 4, 5, 6].includes(Number(raw.quartos_min)) ? Number(raw.quartos_min) : 0;
-  return { ordem, quartos, piscina: raw.piscina === "1" };
-}
-
-function Chip({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      scroll={false}
-      aria-pressed={active}
-      className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition ${active ? "bg-ink text-white" : "bg-surface text-ink hover:bg-surface-2"}`}
-    >
-      {children}
-    </Link>
-  );
-}
 
 export default async function HousesPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string>> }) {
   const store = await getStore((await params).slug);
   const sb = await storeBase(store);
-  // categoria sem fornecedor com API real: nada de catálogo de exemplo
-  if (!(await categoryAvailable("HOUSES"))) return <ComingSoon title="Casas" base={(sb || "/")} />;
+  if (!(await categoryAvailable("HOUSES"))) return <ComingSoon title="Casas" base={sb || "/"} />;
   const ctx = await getStorePricing(store.id);
   const reveal = await storeInsight(store.id);
   const raw = await searchParams;
   const parsed = parseSearch(raw);
-  const quick = await quickContext(store, parsed.d, parsed.minDate, explicitFrom(raw));
-  // Casas: estadia padrão de 7 noites
-  const d = { ...parsed.d, checkout: raw.checkout ? parsed.d.checkout : addDays(parsed.d.checkin, 7) };
-  const failures: { code: string; message: string | null }[] = [];
-  const results = await searchCatalog(db, ctx, "HOUSES", supplierParams(d, "houses"), {
-      reveal,
-    onError: (code, e) => failures.push({ code, message: e instanceof SupplierError && !("detail" in e) ? e.message : null }),
-  });
-  const base = `${sb}/casas`;
-  const nights = daysBetween(d.checkin, d.checkout);
+  const f = parseHouseFilters(raw);
+  // sem datas: vitrine com todas as casas ("a partir de … por noite"); com datas: preço total real
+  const dated = !!(raw.checkin && raw.checkout);
+  const d = parsed.d;
   const guests = d.adultos + d.criancas;
-  const q = toQuery({ destino: d.destino, checkin: d.checkin, checkout: d.checkout, adultos: d.adultos, criancas: d.criancas });
-  const destinations = [...new Set(adaptersFor("HOUSES").flatMap((a) => a.destinations().map((x) => x.name)))];
-  const searched = !!(raw.checkin || raw.destino);
-  const f = parseFilters(raw);
-  const filtered = results
-    .filter((r) => (!f.quartos || (r.house?.bedrooms ?? 0) >= f.quartos) && (!f.piscina || r.house?.privatePool))
-    .sort((a, b) =>
-      f.ordem === "preco-desc" ? b.price.pix.comparedTo(a.price.pix) : f.ordem === "quartos" ? (b.house?.bedrooms ?? 0) - (a.house?.bedrooms ?? 0) || a.price.pix.comparedTo(b.price.pix) : a.price.pix.comparedTo(b.price.pix),
-    );
+  const nights = dated ? daysBetween(d.checkin, d.checkout) : 0;
+
+  let all = [] as Awaited<ReturnType<typeof houseShowcase>>;
+  let pending = 0;
+  let failure: string | null = null;
+  if (dated) {
+    const errors: { message: string | null }[] = [];
+    all = await searchCatalog(db, ctx, "HOUSES", supplierParams(d, "houses"), {
+      reveal,
+      onError: (_c, e) => errors.push({ message: e instanceof SupplierError && !("detail" in e) ? e.message : null }),
+    });
+    pending = await housesPending(db, supplierParams(d, "houses"));
+    if (!all.length && errors.length) failure = errors.find((e) => e.message)?.message ?? "Não conseguimos consultar as casas agora. Tente novamente em instantes.";
+  } else {
+    all = await houseShowcase(db, ctx);
+    if (raw.adultos || raw.criancas) all = all.filter((p) => (p.house?.maxGuests ?? 0) >= guests);
+  }
+
+  const filtered = applyHouseFilters(all, f);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const page = Math.min(pages, Math.max(1, Number(raw.pagina) || 1));
+  const page = Math.min(pages, f.pagina);
   const shown = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const link = (patch: Partial<Filters>) => {
-    const g = { ...f, ...patch };
-    const extra = new URLSearchParams();
-    if (g.ordem !== "preco") extra.set("ordem", g.ordem);
-    if (g.quartos) extra.set("quartos_min", String(g.quartos));
-    if (g.piscina) extra.set("piscina", "1");
-    const e = extra.toString();
-    return `${base}?${q}${e ? `&${e}` : ""}`;
-  };
-  const count = (pred: (r: (typeof results)[number]) => boolean) => results.filter(pred).length;
-  const userMessage = failures.find((x) => x.message)?.message;
-  const note = `${nights} noite${nights > 1 ? "s" : ""} · ${guests} hóspede${guests > 1 ? "s" : ""}`;
-  const search = <LodgingSearch action={base} d={d} destinations={destinations} minDate={parsed.minDate} houses />;
+
+  const keepDates: Record<string, string> = dated ? { checkin: d.checkin, checkout: d.checkout } : {};
+  if (raw.adultos || dated) keepDates.adultos = String(d.adultos);
+  if (raw.criancas || dated) keepDates.criancas = String(d.criancas);
+  const base = `${sb}/casas`;
+  const dateQ = toQuery({ checkin: d.checkin, checkout: d.checkout, adultos: d.adultos, criancas: d.criancas });
+  const pageHref = (n: number) => `${base}?${new URLSearchParams({ ...keepDates, ...filtersQuery({ ...f, pagina: n }) }).toString()}`;
+  // sem datas, o link da casa abre com datas sugeridas (a página da casa mostra o calendário)
+  const houseHref = (p: (typeof all)[number]) => `${base}/${productRef(p.supplierCode, p.productId)}${dated ? `?${dateQ}` : raw.adultos ? `?adultos=${d.adultos}&criancas=${d.criancas}` : ""}`;
+
+  const comms = communitiesOf(all);
+  const types = [...countBy(all, (p) => p.house?.type ?? "Casa")].sort((a, b) => b[1] - a[1]).map(([v, c]) => ({ value: v, label: v, count: c }));
+  const regions = [...countBy(all, (p) => p.house?.place ?? "")].filter(([v]) => v).sort((a, b) => b[1] - a[1]).map(([v, c]) => ({ value: v, label: v, count: c }));
+  const community = f.condominio ? comms.find((c) => c.name === f.condominio) : null;
+  const search = <LodgingSearch action={base} d={dated ? d : { ...d, checkin: undefined, checkout: undefined }} destinations={[]} minDate={parsed.minDate} houses keep={filtersQuery({ ...f, pagina: 1 })} />;
 
   return (
     <main>
-      {searched ? (
-        <ListingHeader eyebrow="Casas" compact title={d.destino ? `Casas em ${d.destino.split(",")[0]}` : "Casas de temporada"}>
-          <MobileSearchToggle summary={d.destino || "Casas de temporada"} detail={`${shortDate(d.checkin)} – ${shortDate(d.checkout)} · ${note}`}>
-            {search}
-          </MobileSearchToggle>
-        </ListingHeader>
-      ) : (
-        <ListingHeader eyebrow="Casas" image="villaPool" title="Casa com piscina perto dos parques." subtitle="Ideal para famílias e grupos: espaço, cozinha e piscina privativa.">
-          {search}
-        </ListingHeader>
-      )}
-      <div className="mx-auto max-w-[1440px] px-4 pb-8 pt-8 sm:px-8 sm:pt-12">
-        <p className="mb-8 text-[15px] text-muted">
-          {filtered.length} {filtered.length === 1 ? "casa disponível" : "casas disponíveis"}
-          {d.destino ? ` em “${d.destino}”` : ""} · {date(d.checkin)} a {date(d.checkout)} · {note}
-          {pages > 1 ? ` · página ${page} de ${pages}` : ""}
-        </p>
-        {failures.length > 0 && results.length > 0 && <Alert tone="info" className="mb-8">Um dos fornecedores não respondeu agora. Mostramos as casas dos demais.</Alert>}
-        {results.length > 1 && (
-          <div className="no-scrollbar -mx-4 mb-8 flex items-center gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-            <span className="mr-1 shrink-0 text-[13px] font-semibold text-muted">Ordenar</span>
-            <Chip href={link({ ordem: "preco" })} active={f.ordem === "preco"}>
-              Menor preço
-            </Chip>
-            <Chip href={link({ ordem: "preco-desc" })} active={f.ordem === "preco-desc"}>
-              Maior preço
-            </Chip>
-            <Chip href={link({ ordem: "quartos" })} active={f.ordem === "quartos"}>
-              Mais quartos
-            </Chip>
-            <span className="mx-1 h-5 w-px shrink-0 bg-line" aria-hidden />
-            {(f.piscina || count((r) => !!r.house?.privatePool) > 0) && (
-              <Chip href={link({ piscina: !f.piscina })} active={f.piscina}>
-                Piscina privativa <span className="opacity-60">{count((r) => !!r.house?.privatePool)}</span>
-              </Chip>
-            )}
-            {[3, 4, 5, 6]
-              .filter((n) => f.quartos === n || count((r) => (r.house?.bedrooms ?? 0) >= n) > 0)
-              .map((n) => (
-                <Chip key={n} href={link({ quartos: f.quartos === n ? 0 : n })} active={f.quartos === n}>
-                  {n}+ quartos <span className="opacity-60">{count((r) => (r.house?.bedrooms ?? 0) >= n)}</span>
-                </Chip>
-              ))}
-            {(f.piscina || f.quartos > 0) && (
-              <Link href={link({ piscina: false, quartos: 0 })} scroll={false} className="shrink-0 px-2 text-[13px] font-semibold text-muted underline-offset-2 hover:underline">
-                Limpar filtros
-              </Link>
-            )}
-          </div>
-        )}
-        {results.length > 0 && filtered.length === 0 ? (
-          <div className="rounded-[2rem] bg-surface p-8 text-center">
-            <p className="text-lg font-semibold text-ink">Nenhuma casa com esses filtros.</p>
-            <Link href={link({ piscina: false, quartos: 0 })} className="mt-2 inline-block text-[14px] font-semibold text-accent-ink underline">
-              Limpar filtros
-            </Link>
-          </div>
-        ) : results.length === 0 ? (
-          failures.length > 0 && !userMessage ? (
-            <Alert tone="warning">Não conseguimos consultar as casas agora. Tente novamente em instantes.</Alert>
-          ) : userMessage ? (
-            <Alert tone="warning">{userMessage}</Alert>
-          ) : (
-            <div className="space-y-4">
-              <NoResults what="casa" />
-              <p className="text-center text-[14px] text-muted">Casas costumam ter estadia mínima: tente outras datas, mais noites ou menos hóspedes.</p>
-            </div>
-          )
-        ) : (
-          <div className="grid gap-x-5 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {shown.map((p) => (
-              <ProductCard key={productRef(p.supplierCode, p.productId)} p={p} href={`${base}/${productRef(p.supplierCode, p.productId)}?${q}`} note="taxas inclusas" nights={nights} quick={quick} />
-            ))}
-          </div>
-        )}
-        {pages > 1 && (
-          <nav className="mt-14 flex items-center justify-center gap-2" aria-label="Páginas">
-            {page > 1 && (
-              <ButtonLink href={`${link({})}&pagina=${page - 1}`} variant="outline">
-                ← Anterior
-              </ButtonLink>
-            )}
-            <span className="px-3 text-[14px] font-semibold text-muted tabular">
-              {page} / {pages}
+      {pending > 0 && <AutoRefresh seconds={8} />}
+      <section className="relative isolate overflow-hidden bg-ink text-white">
+        <VpoPrintLines opacity={0.22} className="pointer-events-none absolute -right-16 top-1/2 -z-10 h-[170%] w-auto -translate-y-1/2" />
+        <div className={`mx-auto max-w-[1440px] px-5 sm:px-10 ${f.view === "mapa" ? "pb-6 pt-8 sm:pb-8 sm:pt-10" : "pb-10 pt-12 sm:pb-12 sm:pt-16"}`}>
+          <p data-enter className="text-[12px] font-medium uppercase tracking-[0.28em] text-white/50">
+            {`${filtered.length.toLocaleString("pt-BR")} casa${filtered.length === 1 ? "" : "s"}${dated ? " livres nas suas datas" : community ? ` · ${community.place}` : " de temporada"}`}
+          </p>
+          <h1 className="mt-4 text-[clamp(2.4rem,5.4vw,4.75rem)] font-light leading-[0.95] tracking-[-0.05em]">
+            <span className="block">
+              <span>
+                {community ? (
+                  <span className="text-accent">{community.name}</span>
+                ) : (
+                  <>
+                    Casas em <span className="text-accent">{f.regiao || "Orlando"}</span>
+                  </>
+                )}
+              </span>
             </span>
-            {page < pages && (
-              <ButtonLink href={`${link({})}&pagina=${page + 1}`} variant="outline">
-                Próxima →
-              </ButtonLink>
-            )}
-          </nav>
-        )}
+          </h1>
+          <p data-enter style={{ "--d": "150ms" } as React.CSSProperties} className={`mt-4 max-w-xl text-[16px] text-white/60 ${f.view === "mapa" ? "hidden" : ""}`}>
+            {dated
+              ? `${shortDate(d.checkin)} a ${shortDate(d.checkout)} · ${nights} noite${nights > 1 ? "s" : ""} · ${guests} hóspede${guests > 1 ? "s" : ""}. Preço total com limpeza e impostos.`
+              : "Escolha as datas para ver o preço total de cada casa, com limpeza e impostos inclusos."}
+          </p>
+          <div className={f.view === "mapa" ? "mt-6" : "mt-8"} data-enter style={{ "--d": "220ms" } as React.CSSProperties}>
+            <MobileSearchToggle summary={dated ? `${shortDate(d.checkin)} – ${shortDate(d.checkout)}` : "Escolha as datas"} detail={`${guests} hóspede${guests > 1 ? "s" : ""}`}>
+              {search}
+            </MobileSearchToggle>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
+        <HouseFilters
+          base={base}
+          keep={keepDates}
+          state={{ condominio: f.condominio, quartos: f.quartos, piscina: f.piscina, tipo: f.tipo, regiao: f.regiao, ordem: f.ordem, view: f.view }}
+          communities={comms.map((c) => ({ value: c.name, label: c.name, count: c.count }))}
+          types={types}
+          regions={regions}
+          total={filtered.length}
+          note={
+            pending > 0 ? (
+              <span className="inline-flex items-center gap-2">
+                <VpoPrint animate="pulse" className="h-4 w-auto" /> A administradora está calculando o preço de mais {pending} casa{pending > 1 ? "s" : ""} livre{pending > 1 ? "s" : ""}. Elas entram na lista sozinhas.
+              </span>
+            ) : null
+          }
+        />
+
+        <div className="pt-10">
+          {failure ? (
+            <Alert tone="warning">{failure}</Alert>
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-col items-center py-20 text-center">
+              {pending > 0 ? <VpoPrint animate="pulse" className="h-16 w-auto" /> : <VpoPrint className="h-16 w-auto opacity-40" />}
+              <p className="mt-6 text-2xl font-light tracking-[-0.03em] text-ink">{pending > 0 ? "Calculando os preços…" : "Nenhuma casa com esses filtros."}</p>
+              <p className="mt-2 max-w-md text-[15px] text-muted">
+                {pending > 0 ? "A administradora está cotando as casas livres nas suas datas. Esta página se atualiza sozinha." : "Tente outras datas, menos quartos ou tire algum filtro."}
+              </p>
+            </div>
+          ) : f.view === "mapa" ? (
+            <HouseMapView
+              points={filtered.flatMap((p) =>
+                p.house?.coordinates
+                  ? [
+                      {
+                        id: p.productId,
+                        kind: "house" as const,
+                        lat: p.house.coordinates.lat,
+                        lng: p.house.coordinates.lng,
+                        label: p.house.fromNightly ? `${brlShort(p.price.pix)}/noite` : brlShort(p.price.pix),
+                        title: p.title,
+                        sub: `${p.house.bedrooms} quartos · até ${p.house.maxGuests} hóspedes${p.house.privatePool ? " · piscina" : ""}`,
+                        href: houseHref(p),
+                        image: p.imageUrl,
+                      },
+                    ]
+                  : [],
+              )}
+              cards={Object.fromEntries(
+                filtered.map((p) => [p.productId, <HouseCard key={p.productId} p={p} href={houseHref(p)} nights={dated ? nights : undefined} sizes="(min-width: 1280px) 22vw, 40vw" />]),
+              )}
+            />
+          ) : (
+            <>
+              <div className="grid gap-x-6 gap-y-14 sm:grid-cols-2 xl:grid-cols-3">
+                {shown.map((p, i) => (
+                  <HouseCard key={productRef(p.supplierCode, p.productId)} p={p} priority={i < 3} href={houseHref(p)} nights={dated ? nights : undefined} />
+                ))}
+              </div>
+              {pages > 1 && (
+                <nav className="mt-16 flex items-center justify-center gap-2" aria-label="Páginas">
+                  {page > 1 && (
+                    <Link href={pageHref(page - 1)} className="inline-flex h-11 items-center rounded-full px-5 text-[14px] font-medium ring-1 ring-inset ring-black/10 transition hover:ring-black/30">
+                      ← Anteriores
+                    </Link>
+                  )}
+                  <span className="px-4 text-[14px] text-muted tabular">
+                    {page} de {pages}
+                  </span>
+                  {page < pages && (
+                    <Link href={pageHref(page + 1)} className="inline-flex h-11 items-center rounded-full bg-ink px-6 text-[14px] font-medium text-white transition hover:bg-ink-2">
+                      Mais casas →
+                    </Link>
+                  )}
+                </nav>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </main>
   );

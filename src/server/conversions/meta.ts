@@ -113,7 +113,7 @@ const fetchTransport: MetaTransport = async (req) => {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 15_000);
   try {
-    const res = await fetch(req.url, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "Subrinho/1.0" }, body: req.body, signal: ctrl.signal, cache: "no-store" });
+    const res = await fetch(req.url, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "VPO/1.0" }, body: req.body, signal: ctrl.signal, cache: "no-store" });
     return { status: res.status, body: await res.text() };
   } finally {
     clearTimeout(timer);
@@ -197,7 +197,7 @@ export async function testMetaConnection(store: Pick<Store, "metaPixelId" | "met
     event_time: Math.floor(Date.now() / 1000),
     event_id: `teste-${Date.now()}`,
     action_source: "website",
-    user_data: { client_ip_address: "127.0.0.1", client_user_agent: "Subrinho teste de conexão", external_id: [sha("subrinho-teste")] },
+    user_data: { client_ip_address: "127.0.0.1", client_user_agent: "VPO teste de conexão", external_id: [sha("subrinho-teste")] },
   };
   const out = await sendMetaEvents(store, [event], transport, { testCode: store.metaTestEventCode });
   return out.ok ? { ok: true as const } : { ok: false as const, error: out.error };

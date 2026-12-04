@@ -89,11 +89,14 @@ export function TicketsSearch({ action, d, destinations, minDate, className }: F
   );
 }
 
-export function LodgingSearch({ action, d, destinations, minDate, className, houses }: FormProps & { destinations: string[]; minDate: string; houses?: boolean }) {
+export function LodgingSearch({ action, d, destinations, minDate, className, houses, keep }: FormProps & { destinations: string[]; minDate: string; houses?: boolean; keep?: Record<string, string> }) {
+  // Casas (VPO): quase todas em Orlando, então a busca é só datas e hóspedes; os filtros da lista seguem junto (`keep`).
   if (houses)
     return (
-      <Bar action={action} className={className} cols="sm:grid-cols-[1.6fr_1fr_1fr_0.65fr_0.65fr_auto]">
-        <Destination options={destinations} value={d.destino} placeholder="Orlando" />
+      <Bar action={action} className={className} cols="sm:grid-cols-[1fr_1fr_0.62fr_0.62fr_auto]">
+        {Object.entries(keep ?? {}).map(([k, v]) => (
+          <input key={k} type="hidden" name={k} value={v} />
+        ))}
         <DateRangeCells names={["checkin", "checkout"]} labels={["Check-in", "Check-out"]} values={[d.checkin, d.checkout]} min={minDate} />
         <NumberCell name="adultos" label="Adultos" value={d.adultos ?? 2} min={1} />
         <NumberCell name="criancas" label="Crianças" value={d.criancas ?? 0} divider={false} />

@@ -90,7 +90,7 @@ describe("PayPal — cliente HTTP", () => {
     expect(tok.body).toBe("grant_type=client_credentials");
     const post = calls.filter((x) => x.path === "/v2/checkout/orders").at(-1)!;
     const body = JSON.parse(post.body!);
-    expect(body).toMatchObject({ intent: "CAPTURE", purchase_units: [{ custom_id: ORDER, invoice_id: "SUB1042", amount: { currency_code: "BRL", value: "99.90" } }], application_context: { shipping_preference: "NO_SHIPPING", locale: "pt-BR" } });
+    expect(body).toMatchObject({ intent: "CAPTURE", purchase_units: [{ custom_id: ORDER, invoice_id: "VPO1042", amount: { currency_code: "BRL", value: "99.90" } }], application_context: { shipping_preference: "NO_SHIPPING", locale: "pt-BR" } });
     expect(post.headers["PayPal-Request-Id"]).toBeTruthy();
     expect(tokens).toBe(2); // o primeiro token foi recusado e renovado
     await c.getOrder("PP1");

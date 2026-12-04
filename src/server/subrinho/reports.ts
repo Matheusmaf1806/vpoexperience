@@ -1,4 +1,4 @@
-/** Relatórios de fechamento de quinzena — leituras do Painel Subrinho. */
+/** Relatórios de fechamento de quinzena — leituras do Painel VPO. */
 import { and, asc, desc, eq, gte, lt } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { affiliates, fortnightReports, orders, payouts, subrinhoUsers } from "@/server/db/schema";

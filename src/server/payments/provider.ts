@@ -5,7 +5,7 @@
  *   PAYPAL_CLIENT_SECRET existem (PAYMENT_PROVIDER=mock força o simulado).
  * - "mock": simula Pix e cartão para desenvolvimento/homologação — todo pagamento fica marcado como
  *   simulado (não emite reserva real nem gera repasse).
- * Pix com gateway real: QR Code da chave PIX_KEY e confirmação no Painel Subrinho (sem chave, o Pix
+ * Pix com gateway real: QR Code da chave PIX_KEY e confirmação no Painel VPO (sem chave, o Pix
  * não é oferecido).
  */
 import { buildPixBrCode } from "./pix";
@@ -37,7 +37,7 @@ function brandOf(n: string) {
 }
 
 function staticPix(o: { orderNumber: number; amount: string; expiresInMinutes: number }): PixCharge {
-  const txid = `SUB${o.orderNumber}${randomToken(6).replace(/[^A-Za-z0-9]/g, "")}`.slice(0, 25);
+  const txid = `VPO${o.orderNumber}${randomToken(6).replace(/[^A-Za-z0-9]/g, "")}`.slice(0, 25);
   return {
     txid,
     brCode: buildPixBrCode({

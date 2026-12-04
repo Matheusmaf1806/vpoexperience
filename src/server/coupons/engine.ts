@@ -1,12 +1,12 @@
 /**
  * Motor de cupons.
  *
- * - Cupom pode ser criado pela SUBRINHO (desconta da margem Subrinho) ou pelo AFILIADO
+ * - Cupom pode ser criado pela SUBRINHO (desconta da margem VPO) ou pelo AFILIADO
  *   (desconta da margem do afiliado). Cada um mexe SOMENTE na sua margem, que nunca fica < 0%.
  * - Pode ser restrito por categoria (Ingressos, Hospedagem, Casas, ...). Vazio = todas.
  * - Tipos: PERCENT (% sobre o preço PIX dos itens elegíveis), FIXED (R$ fixo) ou
  *   CONDITIONAL (R$ X a cada R$ Y em compras elegíveis — ex.: R$ 100 a cada R$ 10.000).
- * - Uma camada = um cupom por carrinho (1 da Subrinho + 1 do afiliado podem coexistir).
+ * - Uma camada = um cupom por carrinho (1 da VPO + 1 do afiliado podem coexistir).
  * - O desconto total é distribuído entre os itens elegíveis proporcionalmente ao preço,
  *   respeitando o teto de margem disponível de cada item (water-filling em centavos).
  */

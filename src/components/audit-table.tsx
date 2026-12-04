@@ -1,10 +1,10 @@
-/** Tabela do histórico de alterações (Painel Subrinho e Painel do Afiliado). */
+/** Tabela do histórico de alterações (Painel VPO e Painel do Afiliado). */
 import { History } from "lucide-react";
 import { Badge, EmptyState, Table, Td, Th, THead, Tr } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 import type { auditLog } from "@/server/db/schema";
 
-const ACTOR: Record<string, string> = { SUBRINHO: "Subrinho", AFFILIATE: "Agência", CUSTOMER: "Cliente", SYSTEM: "Sistema" };
+const ACTOR: Record<string, string> = { SUBRINHO: "VPO", AFFILIATE: "Agência", CUSTOMER: "Cliente", SYSTEM: "Sistema" };
 
 function Diff({ data }: { data: Record<string, unknown> }) {
   const entries = Object.entries(data ?? {}).filter(([, v]) => v && typeof v === "object" && "para" in (v as object));

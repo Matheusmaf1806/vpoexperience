@@ -1,8 +1,8 @@
 {
-  "name": "subrinho",
+  "name": "vpo-experience-casas",
   "version": "0.1.0",
   "private": true,
-  "description": "Plataforma Subrinho — Painel Subrinho, Painel do Afiliado e Loja de viagens white-label.",
+  "description": "VPO Experience: site de casas de temporada em Orlando (Master Vacation Home) e Painel VPO.",
   "type": "module",
   "engines": {
     "node": ">=20.9"
@@ -23,7 +23,7 @@
     "fortnight:close": "tsx scripts/fortnight-close.ts",
     "test:integration": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://subrinho:subrinho@localhost:5432/subrinho_test} vitest run tests/integration.test.ts",
     "neon:sql": "tsx scripts/neon-sql.ts",
-    "hotels:check": "SUPPLIERS_MODE=auto tsx scripts/hotels-check.ts"
+    "fotos:ambientes": "tsx scripts/photo-rooms.ts"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "5.3.0",

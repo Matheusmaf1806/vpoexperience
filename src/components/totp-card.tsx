@@ -1,4 +1,4 @@
-/** Cartão "Verificação em duas etapas" (Painel Subrinho e Painel do Afiliado). */
+/** Cartão "Verificação em duas etapas" (Painel VPO e Painel do Afiliado). */
 import QRCode from "qrcode";
 import { ShieldAlert, ShieldCheck } from "lucide-react";
 import { Alert, Badge, Card, CardBody, CardHeader, Field, Input } from "@/components/ui";

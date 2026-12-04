@@ -4,7 +4,7 @@
  * Regras de segurança:
  *  - a reserva só é feita depois do pagamento confirmado (pedido PAID);
  *  - com pagamento simulado (PAYMENT_PROVIDER=mock) NUNCA há emissão automática: o item fica
- *    "Aguardando emissão" e a equipe Subrinho emite pelo painel, conferindo antes;
+ *    "Aguardando emissão" e a equipe VPO emite pelo painel, conferindo antes;
  *  - emissão automática só com SUPPLIER_BOOKING=auto e gateway de pagamento real;
  *  - a chamada ao fornecedor acontece FORA de transação, com o item travado em "ISSUING" — duas
  *    pessoas/abas não emitem o mesmo item; e o adaptador procura a reserva pela nossa referência
@@ -55,7 +55,7 @@ export function autoIssueEnabled(): boolean {
 
 /** Referência única do item no fornecedor (curta: a Hotelbeds aceita até 20 caracteres). */
 export function bookingReference(orderNumber: number, position: number): string {
-  return `SUB${orderNumber}-${position}`;
+  return `VPO${orderNumber}-${position}`;
 }
 
 /** O item precisa de emissão controlada? (fornecedor real) */
@@ -123,7 +123,7 @@ export async function registerManualBooking(
     reference,
     manual: true,
     issuedAt: new Date().toISOString(),
-    issuedBy: actor.name ?? "Equipe Subrinho",
+    issuedBy: actor.name ?? "Equipe VPO",
     ...(input.note?.trim() ? { manualNote: input.note.trim().slice(0, 500) } : {}),
     ...(cost !== null ? { bookedPrice: Number(cost).toFixed(2), currency: item.costCurrency, costAboveSold } : {}),
   };

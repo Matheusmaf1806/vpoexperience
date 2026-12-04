@@ -81,7 +81,7 @@ export function MarginModal({ item, action, maxPct }: { item: ItemVM; action: (p
   const base = Number(admin.base);
   const minPix = admin.minPix ? Number(admin.minPix) : null;
   const raw = valid ? Math.round((base / (1 - val / 100)) * 100) / 100 : NaN;
-  // preço mínimo de venda do fornecedor: o preço não fica abaixo dele (a Subrinho completa a diferença)
+  // preço mínimo de venda do fornecedor: o preço não fica abaixo dele (a VPO completa a diferença)
   const floored = minPix !== null && raw < minPix;
   const pix = floored ? minPix! : raw;
   const commission = valid ? (floored ? Math.round(pix * val) / 100 : pix - base) : NaN;

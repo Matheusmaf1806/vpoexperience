@@ -13,7 +13,7 @@ export function CustomerAuth({ login, register, agency, next, initial = "login",
   const tabs = [
     { k: "login" as const, l: "Já tenho conta" },
     { k: "register" as const, l: "Criar conta" },
-    ...(agency ? [{ k: "agency" as const, l: "Sou da agência" }] : []),
+    ...(agency ? [{ k: "agency" as const, l: "Sou da equipe VPO" }] : []),
   ];
   return (
     <div>

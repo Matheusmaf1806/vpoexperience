@@ -23,7 +23,8 @@ export default async function LoginPage({ params, searchParams }: { params: Prom
           <CustomerAuth
             login={customerLoginAction.bind(null, slug)}
             register={customerRegisterAction.bind(null, slug)}
-            agency={agencyLoginAction.bind(null, slug)}
+            // login da equipe na loja (modo ADMIN) só pelo link /entrar?modo=agencia, nunca para o cliente
+            agency={sp.modo === "agencia" ? agencyLoginAction.bind(null, slug) : undefined}
             next={next}
             initial={sp.modo === "agencia" ? "agency" : "login"}
             forgotHref={`${sb}/esqueci-senha`}

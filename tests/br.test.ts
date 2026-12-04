@@ -18,7 +18,7 @@ describe("documentos", () => {
 describe("Pix copia e cola", () => {
   it("CRC16 CCITT-FALSE", () => expect(crc16("123456789")).toBe("29B1"));
   it("payload EMV com valor e CRC", () => {
-    const code = buildPixBrCode({ key: "financeiro@subrinho.com.br", amount: "2680.32", merchantName: "Subrinho", merchantCity: "São Paulo", txid: "SUB123" });
+    const code = buildPixBrCode({ key: "financeiro@subrinho.com.br", amount: "2680.32", merchantName: "Subrinho", merchantCity: "São Paulo", txid: "VPO123" });
     expect(code.startsWith("000201")).toBe(true);
     expect(code).toContain("br.gov.bcb.pix");
     expect(code).toContain("54072680.32");

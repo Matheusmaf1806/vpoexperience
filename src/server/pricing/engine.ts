@@ -1,11 +1,11 @@
 /**
- * Motor de preço da Subrinho.
+ * Motor de preço da VPO.
  *
  * Para TODO item de TODA categoria:
  *   1. Custo na moeda do fornecedor = Σ (preço unitário × quantidade)
  *   2. Custo R$ = custo na moeda × câmbio (Dólar/Euro vindo da API; BRL = 1)
- *   3. NET Subrinho = Custo R$ / (1 − margem Subrinho)
- *   4. NET Afiliado = NET Subrinho / (1 − margem Afiliado)        ← preço PIX
+ *   3. NET VPO = Custo R$ / (1 − margem VPO)
+ *   4. NET Afiliado = NET VPO / (1 − margem Afiliado)        ← preço PIX
  *   5. PARCELADO    = NET Afiliado / (1 − taxa do parcelado)       ← 10x sem juros
  *
  * Exemplo (USD): $100 × 5 = $500 → × 4,93 = R$ 2.465,00 → /(1−4,5%) = R$ 2.581,15
@@ -15,10 +15,10 @@
  * é exatamente o que é somado e gravado.
  *
  * Descontos (cupons) entram DEPOIS da formação do preço e saem da margem da camada que
- * emitiu o cupom (Subrinho ou Afiliado), nunca deixando essa margem negativa.
+ * emitiu o cupom (VPO ou Afiliado), nunca deixando essa margem negativa.
  *
  * Preço mínimo de venda (ex.: Hotelbeds "hotelMandatory"/tarifa comissionada): quando o fornecedor
- * exige vender a partir de um valor, a margem Subrinho do item sobe só o necessário para o PIX
+ * exige vender a partir de um valor, a margem VPO do item sobe só o necessário para o PIX
  * (NET Afiliado) não ficar abaixo do piso — a fórmula continua a mesma, só muda a porcentagem — e os
  * cupons não podem baixar o preço abaixo dele.
  */
@@ -61,7 +61,7 @@ export type FinalItemPricing = ItemPricing & {
   finalPix: Decimal;
   /** Preço final parcelado (finalPix / (1 − taxa)). */
   finalInstallment: Decimal;
-  /** Receita da Subrinho no item (margem Subrinho − desconto Subrinho). */
+  /** Receita da VPO no item (margem VPO − desconto VPO). */
   subrinhoRevenue: Decimal;
   /** Comissão do afiliado no item (margem afiliado − desconto afiliado). */
   affiliateCommission: Decimal;
@@ -88,7 +88,7 @@ export function priceItem(input: ItemPricingInput): ItemPricing {
   const subrinhoMarginPct = d(input.subrinhoMarginPct);
   const affiliateMarginPct = d(input.affiliateMarginPct);
   const installmentFeePct = d(input.installmentFeePct);
-  assertPct("Margem Subrinho", subrinhoMarginPct);
+  assertPct("Margem VPO", subrinhoMarginPct);
   assertPct("Margem do afiliado", affiliateMarginPct);
   assertPct("Taxa do parcelado", installmentFeePct);
 
@@ -118,7 +118,7 @@ export function priceItem(input: ItemPricingInput): ItemPricing {
 }
 
 /**
- * Menor margem Subrinho (pontos percentuais, 4 casas) que faz o NET Afiliado (PIX sem desconto)
+ * Menor margem VPO (pontos percentuais, 4 casas) que faz o NET Afiliado (PIX sem desconto)
  * alcançar `floorBrl`, nunca abaixo de `minPct` (a margem da regra). Considera os arredondamentos
  * de cada etapa (confere e ajusta de 0,0001 em 0,0001 pp).
  */
@@ -154,7 +154,7 @@ export function applyDiscounts(p: ItemPricing, discounts: ItemDiscounts = {}): F
   const affiliateDiscount = round2(discounts.affiliate ?? 0);
   if (subrinhoDiscount.lt(0) || affiliateDiscount.lt(0)) throw new PricingError("Desconto negativo");
   if (subrinhoDiscount.gt(p.subrinhoMarginAmount))
-    throw new PricingError("Desconto Subrinho maior que a margem Subrinho do item");
+    throw new PricingError("Desconto VPO maior que a margem VPO do item");
   if (affiliateDiscount.gt(p.affiliateMarginAmount))
     throw new PricingError("Desconto do afiliado maior que a margem do afiliado no item");
 

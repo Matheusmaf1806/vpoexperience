@@ -22,7 +22,7 @@
  *
  * Preço = `total_amount` da Master (aluguel + limpeza + proteção contra danos + taxas + impostos, e a
  * taxa de reserva, que a Master já embute no total), em USD. Entra inteiro na conta de todo item
- * (câmbio → margem Subrinho → margem do afiliado → parcelado). Pagamento: é nosso (a Master não cobra
+ * (câmbio → margem VPO → margem do afiliado → parcelado). Pagamento: é nosso (a Master não cobra
  * o hóspede nesta integração). Chave sandbox: casas e preços reais, reservas simuladas — bloqueada para
  * reservar em produção.
  *
@@ -64,6 +64,8 @@ import {
   rankAmenities,
 } from "../houses/common";
 import { MvhApiError, MvhClient, mvhConfig, type MvhConfig, type Transport } from "./client";
+import { cleanCaption, parseDescription, placeOf, poisNear, roomOf, titlePt, typeLabel, unitCode } from "./content";
+import type { HouseContent } from "../types";
 
 export const MVH_CODE = "MASTER_VACATION_HOME";
 const NAME = "Master Vacation Home";
@@ -127,6 +129,12 @@ export type MvhPricing = {
   default_check_in_time?: string | null;
   default_check_out_time?: string | null;
   currency_code?: string | null;
+  pool_heat_minimum_days?: Num;
+  spa_heat_minimum_days?: Num;
+  charge_cleaning_fee?: Num | boolean;
+  cleaning_fee_amount?: Num;
+  total_tax_percent?: Num;
+  balance_due_weeks?: Num;
 };
 export type MvhUnitDetail = MvhUnit & {
   description?: string | null;
@@ -348,12 +356,21 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
         )
       : Promise.resolve(null);
 
-  /** Cadastro resumido de todas as casas (a busca não traz foto nem título): id → foto, título. */
-  const catalog = () =>
-    cached(`mvh:${account}:catalog`, UNIT_TTL, async () => {
+  /** Cadastro de todas as casas ativas (vitrine sem datas e o que a busca não traz: foto, título, tipo, coordenadas). */
+  const allUnits = () =>
+    cached(`mvh:${account}:units:v2`, UNIT_TTL, async () => {
       const rs = await client.get<{ units?: MvhUnit[] }>("/api/v1/public/units", {}, { timeoutMs: 30_000 });
-      return Object.fromEntries((rs.units ?? []).filter((u) => VALID_ID.test(idOf(u))).map((u) => [idOf(u), { headline: u.headline ?? null, photo_url: u.photo_url ?? null }])) as Record<string, Pick<MvhUnit, "headline" | "photo_url">>;
-    }, { cacheIf: (v) => Object.keys(v).length > 0 }).catch(() => ({}) as Record<string, Pick<MvhUnit, "headline" | "photo_url">>);
+      // só o que a loja usa (nunca os links de outros canais de venda)
+      return (rs.units ?? [])
+        .filter((u) => VALID_ID.test(idOf(u)))
+        .map((u) => ({
+          unit_id: u.unit_id, name: u.name ?? null, community_name: u.community_name ?? null, property_type: u.property_type ?? null, region_id: u.region_id ?? null,
+          headline: u.headline ?? null, bedrooms: u.bedrooms, bathrooms: u.bathrooms, sleeps: u.sleeps, private_pool: u.private_pool,
+          display_nightly_rate: u.display_nightly_rate, currency_code: u.currency_code ?? null, photo_url: u.photo_url ?? null,
+          city: u.city ?? null, state: u.state ?? null, latitude: u.latitude ?? null, longitude: u.longitude ?? null,
+        })) as MvhUnit[];
+    }, { cacheIf: (v) => v.length > 0 }).catch(() => [] as MvhUnit[]);
+  const catalog = async () => Object.fromEntries((await allUnits()).map((u) => [idOf(u), u])) as Record<string, MvhUnit>;
 
   /**
    * Uma página da busca de disponibilidade: casas livres no período inteiro (já respeitando a estadia
@@ -483,7 +500,8 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
   }
 
   // ── Conteúdo ──
-  const titleOf = (u: MvhUnit) => (u.headline || u.name || "").trim() || "Casa de temporada";
+  const titleOf = (u: MvhUnit) => titlePt(u);
+  const coordsOf = (u: MvhUnit) => (Number.isFinite(Number(u.latitude)) && Number.isFinite(Number(u.longitude)) && u.latitude && u.longitude ? { lat: Number(u.latitude), lng: Number(u.longitude) } : null);
   const maxGuestsOf = (u: MvhUnit) => int(u.sleeps);
   const pool = (u: MvhUnit) => truthy(u.private_pool);
   const subtitleOf = (u: MvhUnit) => {
@@ -534,7 +552,66 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
       currency: "USD",
       lines: q ? mvhQuoteLines(q, nights) : [],
       area: communityOf(u),
-      house: { bedrooms: int(u.bedrooms), bathrooms: Number(u.bathrooms) || 0, maxGuests: maxGuestsOf(u), privatePool: pool(u) },
+      house: {
+        bedrooms: int(u.bedrooms),
+        bathrooms: Number(u.bathrooms) || 0,
+        maxGuests: maxGuestsOf(u),
+        privatePool: pool(u),
+        type: typeLabel(u.property_type),
+        community: communityOf(u),
+        place: placeOf(u.city, coordsOf(u)),
+        coordinates: coordsOf(u),
+        code: unitCode(u.headline),
+      },
+    };
+  }
+
+  /** Conteúdo completo da casa em português (descrição, fotos por ambiente, regras de preço, distâncias). */
+  function contentOf(u: MvhUnitDetail, q: MvhPrice | null): HouseContent {
+    const parsed = parseDescription(u.description, { pool: pool(u) });
+    const p = u.pricing;
+    const photos = [...(u.photos ?? [])]
+      .filter((ph) => ph?.url?.trim())
+      .sort((a, b) => Number(b.is_main ?? 0) - Number(a.is_main ?? 0) || Number(a.display_order ?? 0) - Number(b.display_order ?? 0))
+      .map((ph) => {
+        const caption = cleanCaption(ph.caption);
+        return { url: ph.url!.trim(), caption, room: roomOf(caption) };
+      });
+    const heat = (included: unknown, daily: Num, min: Num) => ({ included: truthy(included), dailyUsd: dec(daily).toNumber(), minDays: int(min) });
+    const total = q ? dec(q.total) : null;
+    let breakdown: HouseContent["breakdown"] = null;
+    if (q && total && total.gt(0) && q.breakdown.length) {
+      const groups = new Map<string, { label: string; value: Decimal }>();
+      for (const b of q.breakdown) {
+        const v = dec(b.value);
+        if (v.lte(0)) continue;
+        const k = lineKind(b.item);
+        const label = k.key === "rent" ? "Diárias da casa" : k.key === "tax" ? "Impostos locais" : k.label;
+        const g = groups.get(k.key) ?? { label, value: new Decimal(0) };
+        g.value = g.value.plus(v);
+        groups.set(k.key, g);
+      }
+      const sum = [...groups.values()].reduce((a, g) => a.plus(g.value), new Decimal(0));
+      if (sum.gt(0)) breakdown = [...groups].map(([key, g]) => ({ key, label: g.label, share: g.value.div(sum).toNumber() })).sort((a, b) => b.share - a.share);
+    }
+    return {
+      ...parsed,
+      photos,
+      pois: poisNear(coordsOf(u)),
+      coordinates: coordsOf(u),
+      address: { city: cityOf(u) || null, state: u.state?.trim() || null, zip: u.zip?.trim() || null },
+      rules: {
+        checkIn: hourText(p?.default_check_in_time),
+        checkOut: hourText(p?.default_check_out_time),
+        minNights: Math.max(1, int(p?.minimum_nights_stay)),
+        cleaningUsd: p && truthy(p.charge_cleaning_fee) && dec(p.cleaning_fee_amount).gt(0) ? dec(p.cleaning_fee_amount).toNumber() : null,
+        depositUsd: p && truthy(p.charge_security_deposit) && dec(p.security_deposit_amount).gt(0) ? dec(p.security_deposit_amount).toNumber() : null,
+        taxPct: p && dec(p.total_tax_percent).gt(0) ? dec(p.total_tax_percent).toNumber() : null,
+        balanceDueWeeks: p ? int(p.balance_due_weeks) || null : null,
+        poolHeat: p && pool(u) && truthy(p.pool_heatable) ? heat(p.pool_heat_included, p.pool_heat_daily_price, p.pool_heat_minimum_days) : null,
+        spaHeat: p && truthy(p.spa) ? heat(p.spa_heat_included, p.spa_heat_daily_price, p.spa_heat_minimum_days) : null,
+      },
+      breakdown,
     };
   }
 
@@ -612,7 +689,9 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
     };
   }
 
-  const adapter: SupplierAdapter & { client: MvhClient; sandbox: boolean } = {
+  const pending = new Map<string, number>();
+
+  const adapter: SupplierAdapter & { client: MvhClient; sandbox: boolean; units: () => Promise<MvhUnit[]>; unitDetail: (id: string) => Promise<MvhUnitDetail | null> } = {
     code: MVH_CODE,
     name: NAME,
     category: "HOUSES",
@@ -622,6 +701,34 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
     cancelSimulation: false,
     client,
     sandbox: cfg.sandbox,
+
+    /** Para o script de fotos por ambiente (scripts/photo-rooms.ts): cadastro e detalhe das casas. */
+    units: allUnits,
+    unitDetail: unit,
+
+    /** Quantas casas livres ainda estão sem preço nesta busca (a Master cota em segundo plano). */
+    pendingQuotes(params: SearchParams): number {
+      const stay = validateStay(params.checkIn, params.checkOut);
+      return pending.get(`${stay.checkIn}:${stay.checkOut}:${params.destination ?? ""}:${houseGuests(normalizeHousePax(params.pax))}`) ?? 0;
+    },
+
+    /** Vitrine sem datas: todas as casas ativas com a diária de referência da Master ("a partir de"). */
+    async showcase(): Promise<ProductSummary[]> {
+      const units = await allUnits();
+      return units.flatMap((u) => {
+        const rate = dec(u.display_nightly_rate);
+        if (rate.lte(0) || (u.currency_code && u.currency_code !== "USD")) return [];
+        const s = summaryOf(u, null, 1);
+        return [{ ...s, lines: [{ type: "NIGHT", label: "Diária de referência", unitCost: rate.toFixed(2), quantity: 1 }], house: { ...s.house!, fromNightly: true } }];
+      });
+    },
+
+    /** Calendário de uma casa: dias livres/ocupados e estadia mínima de cada dia. */
+    async availabilityCalendar(productId: string, from: string, to: string) {
+      if (!VALID_ID.test(productId)) return [];
+      const days = await calendar(productId, from, addDays(to, 1));
+      return (days ?? []).map((d) => ({ date: String(d.cal_date).slice(0, 10), available: truthy(d.is_available), minStay: int(d.min_stay) || null }));
+    },
 
     destinations() {
       return ["Orlando", "Kissimmee", "Davenport", "Clermont", "Miami", "Cocoa Beach", "St. Augustine"].map((name) => ({ id: name, name }));
@@ -641,7 +748,8 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
           if (seen.has(id)) continue;
           seen.add(id);
           // a busca não traz título nem foto: vêm do cadastro
-          const u = { ...row, headline: row.headline ?? cat[id]?.headline ?? null, photo_url: row.photo_url ?? cat[id]?.photo_url ?? null };
+          const c = cat[id];
+          const u: MvhUnit = { ...c, ...Object.fromEntries(Object.entries(row).filter(([, v]) => v !== null && v !== undefined)), unit_id: row.unit_id } as MvhUnit;
           if (maxGuestsOf(u) >= guests && fitsDestination(params.destination, u, regionNames)) candidates.push(u);
         }
         offset += rs.units.length;
@@ -650,6 +758,8 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
       }
       if (!candidates.length) return [];
       const table = await priceMany(candidates.map(idOf), stay.checkIn, stay.checkOut);
+      // casas livres que a Master ainda está cotando (a página se atualiza e elas aparecem)
+      pending.set(`${stay.checkIn}:${stay.checkOut}:${params.destination ?? ""}:${guests}`, candidates.filter((u) => !table[idOf(u)]).length);
       return candidates.flatMap((u) => {
         const q = table[idOf(u)]?.q;
         return q ? [summaryOf(u, q, stay.nights)] : [];
@@ -688,6 +798,7 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
         imageUrl: gallery[0] ?? summary.imageUrl,
         description: descriptionText(u.description),
         gallery,
+        houseContent: contentOf(u, q),
         highlights: amenities.slice(0, 18),
         options: [option],
         paxRules: housePaxRules(max || 1),
@@ -820,7 +931,7 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
       const reference = item.reference ?? stableId(MVH_CODE, id, stay.checkIn, stay.checkOut);
       // nova tentativa depois de falha: outra chave (a mesma devolveria o pedido recusado)
       const idempotencyKey = ctx.retry ? `${reference}-${Date.now().toString(36)}` : reference;
-      const notes = [`Subrinho ${reference}`, ctx.remark?.trim() ? `Pedidos do hóspede: ${ctx.remark.trim().slice(0, 500)}` : null].filter(Boolean).join(" · ");
+      const notes = [`VPO ${reference}`, ctx.remark?.trim() ? `Pedidos do hóspede: ${ctx.remark.trim().slice(0, 500)}` : null].filter(Boolean).join(" · ");
       let queued: { correlation_id?: string; outbox_id?: number; status?: string; idempotent_replay?: boolean };
       try {
         queued = await client.post(
@@ -869,7 +980,7 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
       if (!VALID_ID.test(rid)) throw new SupplierError("Reserva sem o id da Master (ainda aguardando confirmação?). Atualize o status antes de cancelar.");
       let queued: { correlation_id?: string; status?: string };
       try {
-        queued = await client.post(`/api/v1/internal/reservations/${rid}/cancel`, { reason: "Cancelado pela Subrinho" }, { idempotencyKey: `cancel-${rid}` });
+        queued = await client.post(`/api/v1/internal/reservations/${rid}/cancel`, { reason: "Cancelado pela VPO" }, { idempotencyKey: `cancel-${rid}` });
       } catch (e) {
         if (e instanceof MvhApiError && e.status === 409) return { status: "CANCELLED", penalty: null, reference: bookingRef, payload: { cancelMessage: "Já estava cancelada na Master" } };
         if (e instanceof MvhApiError && e.status < 500 && e.status !== 401 && e.status !== 429) throw new SupplierError(`A Master não permitiu cancelar: ${e.message.replace(/^Master Vacation Home [^:]*: /, "")}`);

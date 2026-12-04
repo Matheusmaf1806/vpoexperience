@@ -35,7 +35,7 @@ export const maxDuration = 60;
 export async function GET(request: Request) {
   const checks: Record<string, Check> = {};
   const testSuppliers = new URL(request.url).searchParams.has("fornecedores");
-  // Fornecedores e câmbio só para a equipe Subrinho (logada) ou o agendador (CRON_SECRET):
+  // Fornecedores e câmbio só para a equipe VPO (logada) ou o agendador (CRON_SECRET):
   // a página é pública e o nome dos fornecedores nunca aparece para clientes e agências.
   const secret = process.env.CRON_SECRET?.trim();
   const bearer = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
@@ -72,10 +72,10 @@ export async function GET(request: Request) {
         checks.dados = missing
           ? {
               ok: false,
-              detalhe: `lojas: ${r?.lojas ?? 0}, usuários Subrinho: ${r?.usuarios ?? 0}, fornecedores: ${r?.fornecedores ?? 0}`,
+              detalhe: `lojas: ${r?.lojas ?? 0}, usuários VPO: ${r?.usuarios ?? 0}, fornecedores: ${r?.fornecedores ?? 0}`,
               o_que_fazer: "Rode docs/neon/subrinho-instalar.sql no SQL Editor do Neon para carregar os dados iniciais.",
             }
-          : { ok: true, detalhe: `lojas: ${r.lojas} (${r.slugs ?? "-"}), usuários Subrinho: ${r.usuarios}, fornecedores: ${r.fornecedores}, cotações: ${r.cambio}` };
+          : { ok: true, detalhe: `lojas: ${r.lojas} (${r.slugs ?? "-"}), usuários VPO: ${r.usuarios}, fornecedores: ${r.fornecedores}, cotações: ${r.cambio}` };
       }
     } catch (e) {
       checks.conexao = { ok: false, ...classify(e) };
@@ -102,9 +102,7 @@ export async function GET(request: Request) {
           variaveis_faltando: h.missing.length ? h.missing : undefined,
           variaveis_encontradas: h.found?.length ? h.found : undefined,
           destinos: h.destinations ?? undefined,
-          certificado: h.certificate ? (h.certificate.ok ? `válido, vence em ${h.certificate.daysLeft} dias` : h.certificate.error ?? (h.certificate.keyMatches === false ? "a chave não corresponde ao certificado" : "vencido")) : undefined,
           teste: test ? `${test.ok ? "ok" : "falhou"}: ${test.message}` : undefined,
-          saldo_usd: h.balanceUsd ?? undefined,
         };
       }
     } catch {
@@ -161,7 +159,7 @@ export async function GET(request: Request) {
         ...(oldest > 24
           ? {
               atencao: `Cotação com mais de ${Math.floor(oldest)} h${provider === "manual" ? " (modo manual)" : ""}, os preços em dólar/euro usam esse valor.`,
-              o_que_fazer: provider === "manual" ? "Atualize a cotação no Painel Subrinho → Câmbio todo dia, ou defina FX_PROVIDER=awesomeapi (ou poolvo) na Vercel." : "Confira se o provedor de câmbio está respondendo (Painel Subrinho → Câmbio).",
+              o_que_fazer: provider === "manual" ? "Atualize a cotação no Painel VPO → Câmbio todo dia, ou defina FX_PROVIDER=awesomeapi (ou poolvo) na Vercel." : "Confira se o provedor de câmbio está respondendo (Painel VPO → Câmbio).",
             }
           : {}),
       };
@@ -176,7 +174,7 @@ export async function GET(request: Request) {
         status: ok ? "tudo certo" : "atenção",
         ambiente: process.env.VERCEL_ENV ?? "local",
         checks,
-        ...(privileged ? { pagamento, cambio, ingressos, hoteis, casas, chip } : { fornecedores: "entre no Painel Subrinho (ou use Authorization: Bearer <CRON_SECRET>) para ver fornecedores e câmbio" }),
+        ...(privileged ? { pagamento, cambio, ingressos, hoteis, casas, chip } : { fornecedores: "entre no Painel VPO (ou use Authorization: Bearer <CRON_SECRET>) para ver fornecedores e câmbio" }),
       },
       null,
       2,

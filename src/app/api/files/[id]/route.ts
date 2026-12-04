@@ -4,7 +4,7 @@ import { files, payoutProofs, payouts } from "@/server/db/schema";
 import { currentAffiliateUser, currentSubrinhoUser } from "@/server/auth/session";
 import { invoiceFileOwner } from "@/server/invoices";
 
-/** Download de arquivos (comprovantes de repasse e notas fiscais). Subrinho vê todos; afiliado só os seus. */
+/** Download de arquivos (comprovantes de repasse e notas fiscais). VPO vê todos; afiliado só os seus. */
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) return new Response("Não encontrado", { status: 404 });
