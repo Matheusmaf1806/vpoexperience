@@ -9,7 +9,7 @@ Cópia do Subrinho **sem white-label**: uma loja só (VPO Experience) que vende 
 | **Painel VPO** | Equipe VPO: pedidos, margens, câmbio, cupons, loja, fornecedor | `/painel` |
 
 O que saiu em relação ao Subrinho: Painel do Afiliado, cadastro de agências, subdomínios/domínios por agência,
-identidade por agência, repasses e relatórios quinzenais, e os produtos ingressos, hotéis, seguro e chip.
+identidade por agência, repasses e relatórios quinzenais, e os produtos ingressos, hotéis, seguro e chip
 A loja continua gravada numa única linha da tabela `affiliates` (slug `vpo-experience`, ou `STORE_SLUG`), para
 reaproveitar carrinho, checkout, cupons e margens sem mexer no banco. A margem fica toda na camada "VPO"
 (a margem padrão da camada da loja é 0).
