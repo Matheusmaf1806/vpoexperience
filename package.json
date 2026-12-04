@@ -10,7 +10,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "vercel-build": "tsx scripts/migrate.ts && next build",
+    "vercel-build": "tsx scripts/migrate.ts && tsx scripts/bootstrap.ts && next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -23,7 +23,9 @@
     "fortnight:close": "tsx scripts/fortnight-close.ts",
     "test:integration": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://subrinho:subrinho@localhost:5432/subrinho_test} vitest run tests/integration.test.ts",
     "neon:sql": "tsx scripts/neon-sql.ts",
-    "fotos:ambientes": "tsx scripts/photo-rooms.ts"
+    "fotos:ambientes": "tsx scripts/photo-rooms.ts",
+    "db:bootstrap": "tsx scripts/bootstrap.ts",
+    "fotos:exportar": "psql \"$DATABASE_URL\" -At -c \"select json_agg(json_build_object('s',supplier_code,'p',product_id,'photos',photos,'cover',cover) order by product_id) from house_photos\" > data/house-photos.json"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "5.3.0",
