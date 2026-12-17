@@ -24,6 +24,7 @@
     "test:integration": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://subrinho:subrinho@localhost:5432/subrinho_test} vitest run tests/integration.test.ts",
     "neon:sql": "tsx scripts/neon-sql.ts",
     "fotos:ambientes": "tsx scripts/photo-rooms.ts",
+    "casas:textos": "tsx scripts/house-texts.ts",
     "db:bootstrap": "tsx scripts/bootstrap.ts",
     "fotos:exportar": "psql \"$DATABASE_URL\" -At -c \"select json_agg(json_build_object('s',supplier_code,'p',product_id,'photos',photos,'cover',cover) order by product_id) from house_photos\" > data/house-photos.json"
   },

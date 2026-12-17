@@ -260,7 +260,7 @@ describe("Master Vacation Home — busca, casa e cotação", () => {
       currency: "USD",
       imageUrl: "https://cdn.test/398103/main.jpg",
     });
-    expect(list[0].house).toEqual({ bedrooms: 5, bathrooms: 4.5, maxGuests: 12, privatePool: true, type: "Casa", community: "Windsor Hills", place: "Orlando", coordinates: { lat: 28.3349, lng: -81.5934 }, code: "398103" });
+    expect(list[0].house).toEqual({ bedrooms: 5, bathrooms: 4.5, maxGuests: 12, privatePool: true, type: "Casa", community: "Windsor Hills", place: "Orlando", coordinates: { lat: 28.3349, lng: -81.5934 }, code: "398103", street: "398103 Reading Trail", gameRoom: false, spa: false });
     // disponibilidade com datas e hóspedes, paginada; chave só no cabeçalho
     const avail = f.calls.filter((c) => c.path === "/api/v1/public/availability");
     expect(avail.map((c) => c.query.offset)).toEqual(["0", "2"]);
@@ -289,7 +289,7 @@ describe("Master Vacation Home — busca, casa e cotação", () => {
       attributes: [{ label: "Cancelamento", value: "Não reembolsável" }],
       notes: [
         "Já inclui: taxa de limpeza, proteção contra danos, taxas de serviço e reserva, impostos locais.",
-        "Aquecimento da piscina não incluído: opcional, US$ 35,00 por dia, contratado à parte com a administradora.",
+        "Aquecimento da piscina não incluído: opcional, US$ 35,00 por dia, contratado à parte.",
       ],
     });
     expect(d!.gallery).toEqual(["https://cdn.test/398103/1.jpg", "https://cdn.test/398103/2.jpg"]);

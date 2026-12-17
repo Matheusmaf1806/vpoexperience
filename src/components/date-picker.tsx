@@ -59,7 +59,7 @@ function useIsPhone() {
   return phone;
 }
 
-function Popover({ anchor, open, onClose, children, label }: { anchor: HTMLElement | null; open: boolean; onClose: () => void; children: ReactNode; label: string }) {
+export function Popover({ anchor, open, onClose, children, label }: { anchor: HTMLElement | null; open: boolean; onClose: () => void; children: ReactNode; label: string }) {
   const box = useRef<HTMLDivElement>(null);
   const phone = useIsPhone();
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -117,7 +117,7 @@ function Popover({ anchor, open, onClose, children, label }: { anchor: HTMLEleme
         <div ref={box} role="dialog" aria-label={label} className="max-h-[92vh] w-full overflow-y-auto rounded-t-[1.75rem] bg-white p-4 pb-6 shadow-2xl">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-[15px] font-semibold text-ink">{label}</p>
-            <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-surface text-ink" aria-label="Fechar calendário">
+            <button type="button" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-surface text-ink" aria-label="Fechar">
               <X className="h-4 w-4" />
             </button>
           </div>

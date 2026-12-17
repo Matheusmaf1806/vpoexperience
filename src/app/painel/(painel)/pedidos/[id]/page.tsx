@@ -1,3 +1,4 @@
+import { extraLabels } from "@/lib/extras";
 import Link from "next/link";
 import { storePublicUrl } from "@/server/store-links";
 import { notFound } from "next/navigation";
@@ -473,6 +474,11 @@ export default async function SubrinhoOrderDetailPage({ params }: { params: Prom
                   <Person p={t} />
                 </div>
               ))
+            )}
+            {o.extras.length > 0 && (
+              <p className="rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-950">
+                <span className="font-semibold">Serviços extras pedidos (confirmar valor com o cliente):</span> {extraLabels(o.extras).join(", ")}
+              </p>
             )}
             {o.specialRequests && (
               <p className="rounded-xl bg-surface px-3 py-2 text-[13px]">

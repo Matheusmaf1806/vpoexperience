@@ -4,7 +4,7 @@ import { Badge, Card, CardBody, CardHeader, EmptyState, Field, Input, PageHeader
 import { ActionForm, Modal, SubmitButton } from "@/components/ui-client";
 import { db } from "@/server/db";
 import { requireSubrinhoUser } from "@/server/auth/session";
-import { getCompanyInfo, getSettings } from "@/server/settings";
+import { getCancellationRules, getCompanyInfo, getHomeVideo, getSettings } from "@/server/settings";
 import { nationalHolidays } from "@/server/payouts/calendar";
 import { listExtraHolidays, listSubrinhoUsers } from "@/server/subrinho/admin";
 import { todayLocal } from "@/lib/tz";
@@ -12,7 +12,7 @@ import { dateTime, weekdayDate } from "@/lib/format";
 import { ActiveBadge, ReadOnlyNotice, SectionTitle } from "../../_components/bits";
 import { InlineActionButton } from "../../_components/inline-action";
 import { canDo, PERMS, ROLE_LABEL } from "../../_lib/labels";
-import { addHolidayAction, createSubrinhoUserAction, deleteHolidayAction, toggleSubrinhoUserAction, updateCompanyAction, updateSettingsAction } from "./actions";
+import { addHolidayAction, createSubrinhoUserAction, deleteHolidayAction, toggleSubrinhoUserAction, updateCancellationAction, updateCompanyAction, updateHomeVideoAction, updateSettingsAction } from "./actions";
 import { resetUserTotpAction } from "../seguranca/actions";
 
 export const metadata = { title: "Configurações" };
@@ -28,7 +28,7 @@ export default async function SubrinhoSettingsPage() {
   const canEdit = canDo(user.role, PERMS.settings);
   const today = todayLocal();
   const year = Number(today.slice(0, 4));
-  const [s, extra, users, company] = await Promise.all([getSettings(db), listExtraHolidays(db), listSubrinhoUsers(db), getCompanyInfo(db)]);
+  const [s, extra, users, company, rules, video] = await Promise.all([getSettings(db), listExtraHolidays(db), listSubrinhoUsers(db), getCompanyInfo(db), getCancellationRules(db), getHomeVideo(db)]);
   const national = [...nationalHolidays(year), ...nationalHolidays(year + 1)]
     .filter(([dt]) => dt >= today)
     .sort(([a], [b]) => a.localeCompare(b))
@@ -114,6 +114,61 @@ export default async function SubrinhoSettingsPage() {
               {canEdit && (
                 <div className="sm:col-span-2">
                   <SubmitButton>Salvar dados da empresa</SubmitButton>
+                </div>
+              )}
+            </fieldset>
+          </ActionForm>
+        </CardBody>
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader title="Política de cancelamento das casas" subtitle={rules.published ? "Publicada: aparece na página da casa, no checkout, no voucher e em Cancelamento e reembolso" : "Ainda não publicada: o site mostra a condição padrão (não reembolsável). Os números abaixo são só uma sugestão"} />
+        <CardBody className="py-5">
+          <ActionForm action={updateCancellationAction}>
+            <fieldset disabled={!canEdit} className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <legend className="sr-only">Política de cancelamento</legend>
+              <Field label="Reembolso maior: a partir de" hint="Dias antes do check-in">
+                <Input name="fullDays" type="number" min={1} max={365} required defaultValue={rules.fullDays} />
+              </Field>
+              <Field label="Taxa retida nesse caso" hint="0 = devolve tudo">
+                <div className="relative">
+                  <Input name="fullFeePct" inputMode="decimal" required defaultValue={br(rules.fullFeePct)} className="pr-8" />
+                  <Suffix>%</Suffix>
+                </div>
+              </Field>
+              <Field label="Sem reembolso: a partir de" hint="Faltando estes dias ou menos">
+                <Input name="partialDays" type="number" min={0} max={365} required defaultValue={rules.partialDays} />
+              </Field>
+              <Field label="Reembolso entre os dois prazos">
+                <div className="relative">
+                  <Input name="partialPct" inputMode="decimal" required defaultValue={br(rules.partialPct)} className="pr-8" />
+                  <Suffix>%</Suffix>
+                </div>
+              </Field>
+              <label className="flex items-center gap-2.5 text-sm text-ink sm:col-span-2 lg:col-span-3">
+                <input type="checkbox" name="published" defaultChecked={rules.published} className="h-4 w-4" /> Publicar esta política no site
+              </label>
+              {canEdit && <SubmitButton>Salvar política</SubmitButton>}
+            </fieldset>
+          </ActionForm>
+        </CardBody>
+      </Card>
+
+      <Card className="mt-4">
+        <CardHeader title="Vídeo do topo da página inicial" subtitle="Toca em loop, sem som. Em branco, toca o vídeo padrão, feito com fotos das casas" />
+        <CardBody className="py-5">
+          <ActionForm action={updateHomeVideoAction}>
+            <fieldset disabled={!canEdit} className="grid gap-5 sm:grid-cols-2">
+              <legend className="sr-only">Vídeo do topo</legend>
+              <Field label="Endereço do vídeo" hint="MP4 de 10 a 20 segundos, 1920x1080, até 8 MB">
+                <Input name="url" defaultValue={video.url} placeholder="https://… .mp4" />
+              </Field>
+              <Field label="Versão para celular (opcional)" hint="MP4 em 720p, até 3 MB">
+                <Input name="mobile" defaultValue={video.mobile} placeholder="https://… .mp4" />
+              </Field>
+              {canEdit && (
+                <div className="sm:col-span-2">
+                  <SubmitButton>Salvar vídeo</SubmitButton>
                 </div>
               )}
             </fieldset>

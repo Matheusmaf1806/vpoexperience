@@ -38,6 +38,8 @@ export const PHOTO = {
   castle2: "1575089776834-8be34696ffb9",
   fireworks: "1498931299472-f7a63a5a1cfa",
   carousel: "1513889961551-628c1e5e2ee9",
+  // interiores (tela de login)
+  loginInterior: "1600210492486-724fe5c67fb0",
   // hospedagem / casas
   resortWood: "1566073771259-6a8506099945",
   hotelPoolNight: "1542314831-068cd1dbfeeb",

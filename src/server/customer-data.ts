@@ -5,7 +5,7 @@
  */
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { DB } from "@/server/db";
-import { authTokens, carts, customers, orderItems, orders, sessions } from "@/server/db/schema";
+import { authTokens, carts, customers, favorites, orderItems, orders, sessions } from "@/server/db/schema";
 import { randomToken } from "@/lib/random";
 import { hashPassword } from "@/server/auth/password";
 import { recordAudit } from "@/server/audit";
@@ -15,9 +15,11 @@ export async function exportCustomerData(db: DB, customerId: string) {
   if (!c) return null;
   const list = await db.select().from(orders).where(eq(orders.customerId, customerId)).orderBy(desc(orders.createdAt));
   const items = list.length ? await db.select().from(orderItems).where(inArray(orderItems.orderId, list.map((o) => o.id))) : [];
+  const favs = await db.select({ casa: favorites.productId, salvaEm: favorites.createdAt }).from(favorites).where(eq(favorites.customerId, customerId));
   return {
     geradoEm: new Date().toISOString(),
     conta: { nome: c.name, email: c.email, telefone: c.phone, cpf: c.document, nascimento: c.birthDate, criadaEm: c.createdAt },
+    favoritos: favs,
     pedidos: list.map((o) => ({
       numero: o.number,
       criadoEm: o.createdAt,
@@ -51,6 +53,7 @@ export async function deleteCustomerAccount(db: DB, customerId: string) {
     await tx.delete(sessions).where(and(eq(sessions.userType, "CUSTOMER"), eq(sessions.userId, customerId)));
     // links de nova senha pedidos antes da exclusão deixam de valer
     await tx.update(authTokens).set({ usedAt: new Date() }).where(and(eq(authTokens.userType, "CUSTOMER"), eq(authTokens.userId, customerId), isNull(authTokens.usedAt)));
+    await tx.delete(favorites).where(eq(favorites.customerId, customerId));
     // carrinhos abertos deixam de apontar para a conta (não recebem mais lembrete)
     await tx.update(carts).set({ createdByCustomerId: null }).where(and(eq(carts.createdByCustomerId, customerId), eq(carts.status, "OPEN")));
     await recordAudit(tx, { actor: { type: "CUSTOMER", id: customerId, name: "Cliente" }, affiliateId: c.affiliateId, action: "customer.delete", entity: "customer", entityId: customerId, summary: "Cliente excluiu a própria conta (LGPD)" });

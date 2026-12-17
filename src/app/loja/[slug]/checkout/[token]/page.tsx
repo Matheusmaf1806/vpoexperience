@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Marked } from "../../_components/journal";
 import { Lock, ShieldCheck } from "lucide-react";
 import { db } from "@/server/db";
+import { cartPhotos } from "@/server/catalog";
 import { loadCartView } from "@/server/cart/service";
 import { getSettings } from "@/server/settings";
 import { paymentProvider } from "@/server/payments/provider";
@@ -11,6 +12,7 @@ import { Alert, Input } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/ui-client";
 import { getStore, storeBase, viewerFor } from "../../_lib/store";
 import { CartItemCard } from "../../_components/cart-item";
+import { ExtrasShelf } from "../../_components/extras-shelf";
 import { CartSummary } from "../../_components/cart-summary";
 import { toItemVMs, totalsVM } from "../../_components/cart-vm";
 import { storeInsight } from "../../_lib/insight";
@@ -26,6 +28,7 @@ import {
   placeOrderAction,
   removeCartItemAction,
   removeCouponAction,
+  setExtraAction,
   setMarginOverrideAction,
   trackCartViewAction,
 } from "../../actions";
@@ -60,7 +63,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ slug:
 
   const adminMode = viewer?.kind === "AFFILIATE" && viewer.adminMode;
   const reveal = await storeInsight(store.id);
-  const items = toItemVMs(view, { adminMode, reveal });
+  const items = toItemVMs(view, { adminMode, reveal, photos: await cartPhotos(db) });
   const t = totalsVM(view, reveal);
   const next = `${sb}/checkout/${token}`;
   // Viajantes: adultos e crianças (hotéis pedem nome de todos, com a idade das crianças).
@@ -84,7 +87,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ slug:
 
       <div className="grid gap-6 lg:grid-cols-[1fr_420px] xl:gap-10">
         <div className="space-y-4">
-          <Step n={1} title="Seus itens" subtitle="Ajuste as quantidades aqui mesmo: o preço é recalculado com o fornecedor.">
+          <Step n={1} title="Sua casa" subtitle="Confira as datas e os hóspedes antes de continuar.">
             <div className="space-y-3">
               {adminMode && <Alert tone="info">Modo ADMIN ativo: você pode alterar a margem da agência em cada item (somente neste carrinho, nunca abaixo de 0%).</Alert>}
               {items.map((item) => (
@@ -100,6 +103,12 @@ export default async function CheckoutPage({ params }: { params: Promise<{ slug:
               ))}
             </div>
           </Step>
+
+          <section className="rounded-[2rem] bg-[#efebe6] p-6 sm:p-8">
+            <h2 className="text-[1.5rem] font-semibold leading-tight tracking-[-0.035em] text-ink">Complete a sua estadia</h2>
+            <p className="mb-6 mt-1 text-[14px] text-muted">Opcional. Nada daqui entra no total de hoje.</p>
+            <ExtrasShelf compact initial={view.cart.extras} action={setExtraAction.bind(null, slug)} />
+          </section>
 
           {!viewer ? (
             <Step n={2} title="Identificação" subtitle="Entre ou crie sua conta para concluir. Quem paga pode ser outra pessoa.">
@@ -179,7 +188,7 @@ export default async function CheckoutPage({ params }: { params: Promise<{ slug:
                   {provider.cardCheckout === "paypal" ? "Continuar para o pagamento →" : "Pagar e concluir →"}
                 </SubmitButton>
                 <p className="mt-3 inline-flex items-center gap-1.5 text-xs text-muted">
-                  <ShieldCheck className="h-4 w-4" /> Antes de cobrar, confirmamos preço e disponibilidade com cada fornecedor.
+                  <ShieldCheck className="h-4 w-4" /> Antes de cobrar, conferimos de novo a disponibilidade. Você paga exatamente o total mostrado.
                 </p>
               </Step>
             </ActionForm>

@@ -63,6 +63,14 @@ export const cartBadgeCount = cache(async (store: Store) => {
   return row?.n ?? 0;
 });
 
+/** Serviços extras já marcados no carrinho atual. */
+export const cartExtras = cache(async (store: Store): Promise<string[]> => {
+  const token = await currentCartToken(store);
+  if (!token) return [];
+  const [c] = await db.select({ extras: carts.extras }).from(carts).where(and(eq(carts.token, token), eq(carts.status, "OPEN")));
+  return c?.extras ?? [];
+});
+
 export function actorOf(v: StoreViewer | null): CartActor {
   if (!v) return { type: "ANONYMOUS" };
   if (v.kind === "CUSTOMER") return { type: "CUSTOMER", id: v.customer.id };

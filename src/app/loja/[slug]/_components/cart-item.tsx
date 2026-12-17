@@ -2,6 +2,7 @@ import { BadgeCheck, CalendarDays, Info, MapPin, Trash2 } from "lucide-react";
 import { brl, date, paxSummary } from "@/lib/format";
 import type { ActionState } from "@/components/ui-client";
 import { categoryLabel } from "./category";
+import { LOCAL_FEE } from "@/server/suppliers/mvh/local-fees";
 import type { ItemVM } from "./cart-vm";
 import { RevealTags } from "./reveal";
 import { Cover } from "./cover";
@@ -23,9 +24,11 @@ export function CartItemCard({
   maxMarginPct: string;
 }) {
   const hasDiscount = Number(item.discount) > 0;
+  const house = item.category === "HOUSES";
+  const localFees = item.hotel?.notes.filter((n) => n.startsWith(LOCAL_FEE)) ?? [];
   return (
     <article className="grid gap-5 rounded-[2rem] bg-surface p-4 sm:grid-cols-[148px_1fr] sm:p-5">
-      <Cover title={item.title} category={item.category} imageUrl={item.imageUrl} className="aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[132px]" rounded="rounded-[1.5rem]" />
+      <Cover title={item.title} category={item.category} imageUrl={item.imageUrl} imageAlts={item.imageAlts} className="aspect-[4/3] sm:aspect-auto sm:h-full sm:min-h-[132px]" rounded="rounded-[1.5rem]" />
       <div className="min-w-0 py-1 sm:pr-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -55,25 +58,42 @@ export function CartItemCard({
           {paxSummary(item.pax) && <span className="rounded-full bg-white px-3 py-1.5">{paxSummary(item.pax)}</span>}
           {hasDiscount && <span className="rounded-full bg-emerald-100 px-3 py-1.5 font-semibold text-emerald-800">− {brl(item.discount)} de desconto</span>}
         </div>
-        <ul className="mt-3 space-y-0.5 text-[13px] text-muted">
-          {item.lines.map((l, i) => (
-            <li key={i}>
-              <span className="font-semibold text-ink tabular">{l.quantity}×</span> {l.label}
-            </li>
+        {house &&
+          (localFees.length ? (
+            localFees.map((n) => (
+              <p key={n} className="mt-3 text-[13px] font-semibold text-amber-800">
+                {n}
+              </p>
+            ))
+          ) : (
+            <p className="mt-3 text-[13px] font-semibold text-emerald-800">Preço com tudo incluído: taxas e impostos já estão no total.</p>
           ))}
-        </ul>
+        {!house && (
+          <ul className="mt-3 space-y-0.5 text-[13px] text-muted">
+            {item.lines.map((l, i) => (
+              <li key={i}>
+                <span className="font-semibold text-ink tabular">{l.quantity}×</span> {l.label}
+              </li>
+            ))}
+          </ul>
+        )}
         {item.hotel && (
           <div className="mt-3 space-y-2">
             <div className="flex flex-wrap gap-1.5 text-[12px] font-semibold">
               {item.hotel.board && <span className="rounded-full bg-white px-3 py-1.5 text-ink">{item.hotel.board}</span>}
-              {item.hotel.cancellation && (
+              {item.hotel.cancellation && house && item.hotel.cancellation.length > 60 ? (
+                <p className="text-[13px] font-normal leading-relaxed text-ink/75">
+                  <span className="font-semibold text-ink">Cancelamento: </span>
+                  {item.hotel.cancellation}
+                </p>
+              ) : item.hotel.cancellation && (
                 <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 ${item.hotel.freeCancellation ? "bg-emerald-100 text-emerald-800" : item.hotel.nonRefundable ? "bg-amber-100 text-amber-900" : "bg-white text-ink"}`}>
                   {item.hotel.freeCancellation && <BadgeCheck className="h-3.5 w-3.5" />}
                   {item.hotel.cancellation}
                 </span>
               )}
             </div>
-            {item.hotel.notes.map((n) => (
+            {!house && item.hotel.notes.map((n) => (
               <p key={n} className="flex items-start gap-1.5 text-[13px] text-ink/75">
                 <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" /> {n}
               </p>

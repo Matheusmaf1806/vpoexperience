@@ -5,7 +5,7 @@ import { money } from "@/server/pricing/money";
 import { mediaUrl } from "@/server/media";
 import { noEmDash } from "@/lib/text";
 import { getAdapter } from "@/server/suppliers/registry";
-import type { Reveal } from "@/server/catalog";
+import type { cartPhotos, Reveal } from "@/server/catalog";
 import { stripSupplierMentions, stripSupplierMentionsList } from "@/lib/supplier-names";
 
 type View = NonNullable<Awaited<ReturnType<typeof loadCartView>>>;
@@ -19,18 +19,19 @@ const supplierName = (code: string) => {
 };
 
 /** Modelo serializável dos itens do carrinho (sem custo/câmbio/margem VPO). */
-export function toItemVMs(view: View, opts: { adminMode: boolean; reveal?: Reveal }) {
+export function toItemVMs(view: View, opts: { adminMode: boolean; reveal?: Reveal; /** Casas: a mesma capa da lista, com fotos reserva. */ photos?: Awaited<ReturnType<typeof cartPhotos>> }) {
   const byId = new Map(view.priced.items.map((p) => [p.id, p]));
   return view.items.map((i) => {
     const p = byId.get(i.id)!;
     const f = p.final;
+    const pic = i.category === "HOUSES" && opts.photos ? opts.photos(i) : { imageUrl: mediaUrl(i.imageUrl), imageAlts: [] as string[] };
     return {
       id: i.id,
       category: i.category,
       title: noEmDash(i.title),
       subtitle: noEmDash(i.subtitle),
       location: i.location,
-      imageUrl: mediaUrl(i.imageUrl),
+      ...pic,
       serviceDate: i.serviceDate,
       serviceEndDate: i.serviceEndDate,
       pax: i.pax as PaxConfig,

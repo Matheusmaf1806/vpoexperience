@@ -214,7 +214,7 @@ export default async function VoucherPage({ params, searchParams }: { params: Pr
                 </Row>
               ))}
             </dl>
-            <p className="mt-1 text-[12px] text-muted">Informado pela administradora. Os códigos podem ser atualizados por ela antes da chegada.</p>
+            <p className="mt-1 text-[12px] text-muted">Os códigos podem mudar antes da chegada. Confira este voucher no dia da viagem.</p>
           </section>
         )}
 
@@ -248,7 +248,7 @@ export default async function VoucherPage({ params, searchParams }: { params: Pr
           )}
           <p>
             {house
-              ? "Guarde este voucher e tenha um documento com foto na chegada. Siga as instruções de acesso da administradora."
+              ? "Guarde este voucher e tenha um documento com foto na chegada. Siga as instruções de acesso da casa."
               : "Apresente este voucher e um documento com foto no check-in. Taxas locais indicadas acima são pagas diretamente no hotel."}
           </p>
         </footer>

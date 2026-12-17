@@ -6,6 +6,7 @@ import { suppliers, type Category } from "@/server/db/schema";
 import { quoteDisplayPrice, type PricingContext } from "@/server/pricing/cart-pricing";
 import { mediaUrl, mediaUrls } from "@/server/media";
 import { houseCovers, houseRooms } from "@/server/house-photos";
+import { luxurySet } from "@/server/luxury";
 import { stripSupplierMentions, stripSupplierMentionsList } from "@/lib/supplier-names";
 import { noEmDash } from "@/lib/text";
 import { adaptersFor, getAdapter } from "@/server/suppliers/registry";
@@ -23,7 +24,7 @@ export type DisplayPrice = { pix: Decimal; installment: Decimal; plan: Installme
 export type Reveal = { supplier: boolean; commission: boolean };
 const NO_REVEAL: Reveal = { supplier: false, commission: false };
 /** revealSupplier: nome do fornecedor, só quando Reveal.supplier (equipe VPO). */
-export type PricedSummary = ProductSummary & { price: DisplayPrice; offers: number; revealSupplier?: string };
+export type PricedSummary = ProductSummary & { price: DisplayPrice; offers: number; revealSupplier?: string; /** Fotos reserva (a tela troca sozinha se a principal falhar). */ imageAlts?: string[]; /** Está na lista Luxury da VPO. */ luxury?: boolean };
 export type PricedOption = OfferOption & { supplierCode: string; productId: string; price: DisplayPrice | null; revealSupplier?: string };
 /** price = null quando o produto existe mas não há disponibilidade para os parâmetros (ex.: hotel lotado). */
 export type PricedDetail = Omit<ProductDetail, "options"> & { price: DisplayPrice | null; options: PricedOption[] };
@@ -79,10 +80,10 @@ export async function searchCatalog(
     }
   }
   // fotos pelo domínio da loja (o endereço original revela o fornecedor); casas com a capa escolhida
-  const cover = category === "HOUSES" ? await houseCovers(tx) : () => null;
+  const photos = category === "HOUSES" ? await houseExtras(tx) : (p: ProductSummary) => ({ imageUrl: mediaUrl(p.imageUrl) });
   return [...grouped.values()]
     .sort((a, b) => a.price.pix.comparedTo(b.price.pix))
-    .map((p) => ({ ...p, title: noEmDash(p.title), subtitle: noEmDash(p.subtitle), location: noEmDash(p.location), imageUrl: mediaUrl(cover(p.supplierCode, p.productId) ?? p.imageUrl) }));
+    .map((p) => ({ ...p, title: noEmDash(p.title), subtitle: noEmDash(p.subtitle), location: noEmDash(p.location), ...photos(p) }));
 }
 
 export async function getProductDetail(
@@ -158,7 +159,7 @@ export async function getProductDetail(
       room: o.room ? { ...o.room, photos: mediaUrls(o.room.photos), amenities: stripSupplierMentionsList(o.room.amenities) } : o.room,
     })),
     hotel: detail.hotel ? hotelForStore(detail.hotel) : detail.hotel,
-    houseContent: detail.houseContent ? { ...detail.houseContent, original: stripSupplierMentions(detail.houseContent.original), photos: houseGallery(detail.houseContent.photos, rooms) } : detail.houseContent,
+    houseContent: detail.houseContent ? { ...detail.houseContent, photos: houseGallery(detail.houseContent.photos, rooms) } : detail.houseContent,
   };
 }
 
@@ -182,19 +183,43 @@ function houseGallery(photos: HouseContent["photos"], rooms: Awaited<ReturnType<
 export async function houseShowcase(tx: Tx, ctx: PricingContext): Promise<PricedSummary[]> {
   const active = await activeSupplierCodes(tx);
   const lists = await Promise.all(adaptersFor("HOUSES", active).map((a) => (a.showcase ? a.showcase().catch(() => [] as ProductSummary[]) : Promise.resolve([] as ProductSummary[]))));
-  const out: PricedSummary[] = [];
-  const cover = await houseCovers(tx);
-  for (const s of lists.flat()) {
-    const price = priceOf(ctx, s, null, s);
-    if (price && price.pix.gt(0)) out.push({ ...s, price, offers: 1, title: noEmDash(s.title), imageUrl: mediaUrl(cover(s.supplierCode, s.productId) ?? s.imageUrl) });
-  }
-  return out;
+  return priceReference(tx, ctx, lists.flat());
 }
 
-/** Quantas casas livres ainda estão sem preço (a Master cota em segundo plano). */
-export async function housesPending(tx: Tx, params: SearchParams): Promise<number> {
+/** Preço de referência por noite (casa sem diária de referência: preço zero + `house.noPrice`). */
+async function priceReference(tx: Tx, ctx: PricingContext, list: ProductSummary[]): Promise<PricedSummary[]> {
+  const photos = await houseExtras(tx);
+  return list.flatMap((s) => {
+    const price = priceOf(ctx, s, null, s.lines.length ? s : { ...s, lines: [{ type: "NIGHT", label: "", unitCost: "0.00", quantity: 1 }] });
+    if (!price || (!price.pix.gt(0) && !s.house?.noPrice)) return [];
+    return [{ ...s, price, offers: 1, title: noEmDash(s.title), ...photos(s) }];
+  });
+}
+
+/** O que a lista mostra além do cadastro: fotos (com reservas) e o selo Luxury. */
+async function houseExtras(tx: Tx) {
+  const [covers, isLuxury] = await Promise.all([houseCovers(tx), luxurySet(tx)]);
+  const photos = housePhotosFor(covers);
+  return (p: ProductSummary) => ({ ...photos(p), luxury: isLuxury(p.supplierCode, p.productId) });
+}
+
+function housePhotosFor(covers: Awaited<ReturnType<typeof houseCovers>>) {
+  return (p: Pick<ProductSummary, "supplierCode" | "productId" | "imageUrl">) => {
+    const e = covers(p.supplierCode, p.productId);
+    const [first, ...rest] = [...new Set([e?.cover, p.imageUrl, ...(e?.alts ?? [])].filter((u): u is string => !!u))];
+    return { imageUrl: mediaUrl(first), imageAlts: mediaUrls(rest.slice(0, 3)) };
+  };
+}
+
+/** Foto de uma casa do carrinho (a mesma capa da lista), com as reservas. */
+export async function cartPhotos(tx: Tx): Promise<(i: { supplierCode: string; productId: string; imageUrl: string | null }) => { imageUrl: string | null; imageAlts: string[] }> {
+  return housePhotosFor(await houseCovers(tx));
+}
+
+/** Casas livres nas datas que ainda estão sem o total (a Master cota em segundo plano): diária de referência. */
+export async function housesPending(tx: Tx, ctx: PricingContext, params: SearchParams): Promise<PricedSummary[]> {
   const active = await activeSupplierCodes(tx);
-  return adaptersFor("HOUSES", active).reduce((n, a) => n + (a.pendingQuotes?.(params) ?? 0), 0);
+  return priceReference(tx, ctx, adaptersFor("HOUSES", active).flatMap((a) => a.pendingHouses?.(params) ?? []));
 }
 
 export async function houseCalendar(supplierCode: string, productId: string, from: string, to: string) {

@@ -6,7 +6,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { affiliateUsers, cartItems, customers, loginAttempts, orders, type PaxConfig, type PersonData } from "@/server/db/schema";
+import { affiliateUsers, cartItems, carts, customers, loginAttempts, orders, type PaxConfig, type PersonData } from "@/server/db/schema";
 import { endSession, ensureVisitorId, requestMeta, setStoreAdminMode, startSession } from "@/server/auth/session";
 import { hashPassword, verifyPassword } from "@/server/auth/password";
 import {
@@ -25,6 +25,9 @@ import {
 import { CheckoutError, findOrCreateCustomer, markOrderPaid, placeOrder } from "@/server/checkout/service";
 import { validOrderAccessKey } from "@/server/order-access";
 import { deleteCustomerAccount } from "@/server/customer-data";
+import { setFavorite } from "@/server/favorites";
+import { isExtra } from "@/lib/extras";
+import { cartPhotos } from "@/server/catalog";
 import { recordAudit } from "@/server/audit";
 import { loginBlocked, recordLogin, registerBlocked } from "@/server/auth/limits";
 import { checkCode } from "@/server/auth/mfa";
@@ -54,7 +57,7 @@ import { parseSearch, supplierParams } from "./_components/search-params";
 const userError = (e: unknown): string | null => {
   if (e instanceof SupplierIntegrationError) {
     console.error("[loja] fornecedor:", e.message, e.detail ?? "");
-    return "Não conseguimos consultar o fornecedor agora. Tente novamente em instantes.";
+    return "Não conseguimos confirmar o preço agora. Tente novamente em instantes.";
   }
   return e instanceof CartError || e instanceof CheckoutError || e instanceof SupplierError || e instanceof PricingError ? e.message : null;
 };
@@ -129,6 +132,36 @@ export async function addToCartAction(slug: string, _prev: ActionState, fd: Form
   return { ok: true };
 }
 
+// ───────────── Favoritos e serviços extras ─────────────
+
+/** Salva ou tira uma casa dos favoritos da conta. */
+export async function setFavoriteAction(slug: string, ref: string, on: boolean): Promise<{ ok: boolean }> {
+  const store = await getStore(slug);
+  const viewer = await viewerFor(store);
+  const t = parseProductRef(String(ref));
+  if (!t || viewer?.kind !== "CUSTOMER") return { ok: false };
+  await setFavorite(db, viewer.customer.id, t.supplierCode, t.productId, on === true);
+  return { ok: true };
+}
+
+/** Marca ou desmarca um serviço extra no carrinho (sem preço: a equipe confirma o valor depois). */
+export async function setExtraAction(slug: string, key: string, on: boolean): Promise<{ ok: boolean }> {
+  if (!isExtra(String(key))) return { ok: false };
+  const store = await getStore(slug);
+  const viewer = await viewerFor(store);
+  const token = await currentCartToken(store);
+  const cart = await db.transaction(async (tx) => {
+    const c = await getOrCreateOpenCart(tx, store.id, token, actorOf(viewer));
+    const [row] = await tx.select({ extras: carts.extras }).from(carts).where(eq(carts.id, c.id)).for("update");
+    const extras = (row?.extras ?? []).filter((k) => k !== key);
+    if (on === true) extras.push(key);
+    await tx.update(carts).set({ extras, updatedAt: new Date() }).where(eq(carts.id, c.id));
+    return c;
+  });
+  if (cart.token !== token) await setCurrentCartToken(store, cart.token);
+  return { ok: true };
+}
+
 // ───────────── Carrinho flutuante ─────────────
 
 export type MiniCartItem = {
@@ -137,6 +170,7 @@ export type MiniCartItem = {
   title: string;
   subtitle: string | null;
   imageUrl: string | null;
+  imageAlts: string[];
   when: string | null;
   pax: string;
   pix: string;
@@ -159,12 +193,13 @@ export async function miniCartAction(slug: string): Promise<MiniCart | null> {
   return {
     token,
     ...(t.commission ? { commission: t.commission } : {}),
-    items: toItemVMs(view, { adminMode: false, reveal }).map((i) => ({
+    items: toItemVMs(view, { adminMode: false, reveal, photos: await cartPhotos(db) }).map((i) => ({
       id: i.id,
       category: categoryLabel(i.category),
       title: i.title,
       subtitle: i.subtitle,
       imageUrl: i.imageUrl,
+      imageAlts: i.imageAlts,
       when: i.serviceDate ? `${date(i.serviceDate)}${i.serviceEndDate ? ` a ${date(i.serviceEndDate)}` : ""}` : null,
       pax: paxSummary(i.pax),
       pix: i.pix,
@@ -214,7 +249,7 @@ export async function changePaxAction(slug: string, token: string, _prev: Action
     throw e;
   }
   await refreshCart(slug, token);
-  return { ok: true, message: "Quantidades atualizadas com o preço do fornecedor" };
+  return { ok: true, message: "Hóspedes atualizados" };
 }
 
 export async function applyCouponAction(slug: string, token: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
@@ -548,7 +583,7 @@ export async function placeOrderAction(slug: string, token: string, _prev: Actio
 function hotelGuestsError(items: { category: string; pax: PaxConfig }[], travelers: PersonData[]): string | null {
   if (items.some((i) => i.category === "HOUSES")) {
     const lead = travelers.find((t) => t.type !== "CHILD" && t.name.trim());
-    if (!lead || lead.name.split(" ").filter(Boolean).length < 2) return "Informe nome e sobrenome do hóspede responsável pela casa (exigência da administradora)";
+    if (!lead || lead.name.split(" ").filter(Boolean).length < 2) return "Informe nome e sobrenome do hóspede responsável pela casa";
   }
   const hotels = items.filter((i) => i.category === "LODGING");
   if (!hotels.length) return null;

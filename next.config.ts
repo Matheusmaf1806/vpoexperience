@@ -7,6 +7,7 @@ const nextConfig: NextConfig = {
     localPatterns: [
       { pathname: "/m/**", search: "" },
       { pathname: "/brand/**", search: "" },
+      { pathname: "/images/**", search: "" },
     ],
     remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com", pathname: "/**" }],
     formats: ["image/avif", "image/webp"],

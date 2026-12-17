@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Minus, Plus, X } from "lucide-react";
 import type { LandmarkGroup, LandmarkIcon } from "@/lib/landmarks";
+import { Photo } from "./photo";
 import { LandmarkMarker } from "./landmark-marker";
 
 export type MapPoint = {
@@ -22,6 +23,9 @@ export type MapPoint = {
   title?: string;
   href?: string;
   image?: string | null;
+  imageAlts?: string[];
+  /** Pino em gota (página da casa) em vez da etiqueta de preço. */
+  pin?: boolean;
   sub?: string;
   /** Parques e pontos: ícone e grupo (cor) do marcador. */
   icon?: LandmarkIcon;
@@ -332,7 +336,16 @@ export function HouseMap({
             style={{ left: h.x, top: h.y }}
             aria-label={single ? (h.p.title ?? h.p.label ?? "Casa") : `${h.ids.length} casas aqui, aproximar`}
           >
-            {single ? (
+            {single && h.p.pin ? (
+              // pino da casa: gota rosa da marca, bem diferente dos pontos de interesse (a ponta marca o lugar)
+              <span className="flex flex-col items-center" style={{ transform: "translateY(-50%)" }}>
+                <span className="mb-1 whitespace-nowrap rounded-full bg-accent px-3 py-1 text-[12px] font-semibold text-white shadow-md">{h.p.label ?? "Casa"}</span>
+                <svg viewBox="0 0 40 52" className="h-[52px] w-10 drop-shadow-[0_8px_10px_rgba(0,0,0,0.35)]" aria-hidden>
+                  <path d="M20 51C20 51 38 31.5 38 19A18 18 0 1 0 2 19C2 31.5 20 51 20 51Z" fill="var(--color-accent)" stroke="#fff" strokeWidth="2.5" />
+                  <path d="M11.5 20 20 12.5 28.5 20M14 18.5V27h12v-8.5" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            ) : single ? (
               <span className={`block whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-semibold shadow-[0_6px_18px_-6px_rgba(0,0,0,0.45)] ring-1 tabular transition-colors ${on ? "bg-ink text-white ring-ink" : "bg-white text-ink ring-black/5"}`}>
                 {h.p.label ?? "Casa"}
               </span>
@@ -359,8 +372,9 @@ export function HouseMap({
           </button>
           <Link href={actPoint.href} className="block">
             {actPoint.image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={actPoint.image.startsWith("/") ? `/_next/image?url=${encodeURIComponent(actPoint.image)}&w=640&q=60` : actPoint.image} alt="" className="h-36 w-full object-cover" />
+              <span className="relative block h-36 w-full">
+                <Photo src={actPoint.image} alts={actPoint.imageAlts} sizes="256px" quality={60} className="object-cover" />
+              </span>
             )}
             <span className="block p-3.5">
               <span className="block text-[14px] font-medium leading-snug text-ink">{actPoint.title}</span>

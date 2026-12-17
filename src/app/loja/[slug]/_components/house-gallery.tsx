@@ -10,7 +10,7 @@
  * Os ambientes vêm da leitura das imagens (scripts/photo-rooms.ts). Casa ainda não lida = uma seção só.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import Image from "next/image";
+import { Photo } from "./photo";
 import { ArrowLeft, ChevronLeft, ChevronRight, Grid2x2, X } from "lucide-react";
 import { VpoPrint } from "@/components/brand";
 
@@ -18,7 +18,7 @@ export type GalleryPhoto = { url: string; caption?: string | null; room?: string
 type Section = { k: string; label: string; photos: { p: GalleryPhoto; i: number }[] };
 
 export function HouseGallery({
-  photos,
+  photos: given,
   title,
   rooms = {},
   order = [],
@@ -33,6 +33,10 @@ export function HouseGallery({
   /** texto extra por ambiente (ex.: as camas de cada quarto) */
   notes?: Record<string, string[]>;
 }) {
+  // foto que a administradora tirou do ar sai da galeria (em vez de ficar um quadro vazio)
+  const [broken, setBroken] = useState<string[]>([]);
+  const photos = useMemo(() => given.filter((p) => !broken.includes(p.url)), [given, broken]);
+  const drop = (url: string) => setBroken((b) => (b.includes(url) ? b : [...b, url]));
   const [tour, setTour] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -137,10 +141,10 @@ export function HouseGallery({
             className={`group relative overflow-hidden bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${t === 0 && tiles.length >= 3 ? "sm:col-span-2 sm:row-span-2" : ""} ${t > 0 ? "max-sm:hidden" : ""}`}
             aria-label={t === 0 ? `Abrir foto 1 de ${n}` : `Ver fotos: ${sectionOf[i]?.label}`}
           >
-            <Image
+            <Photo
               src={p.url}
+              onFail={() => drop(p.url)}
               alt={t === 0 ? title : (sectionOf[i]?.label ?? "")}
-              fill
               priority={t === 0}
               quality={t === 0 ? 85 : 75}
               sizes={t === 0 ? "(min-width: 640px) 50vw, 100vw" : "25vw"}
@@ -172,7 +176,7 @@ export function HouseGallery({
               className="group inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white pl-1 pr-4 text-[13px] text-ink ring-1 ring-black/[0.07] transition hover:ring-black/20"
             >
               <span className="relative h-8 w-8 overflow-hidden rounded-full bg-ink">
-                <Image src={s.photos[0].p.url} alt="" fill sizes="32px" quality={60} className="object-cover transition duration-500 group-hover:scale-110" />
+                <Photo src={s.photos[0].p.url} alt="" sizes="32px" quality={60} className="object-cover transition duration-500 group-hover:scale-110" />
               </span>
               {s.label} <span className="text-muted tabular">{s.photos.length}</span>
             </button>
@@ -243,10 +247,10 @@ export function HouseGallery({
                             className={`group relative overflow-hidden rounded-xl bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${j % 3 === 0 ? "col-span-2 aspect-[16/9]" : "aspect-[4/3]"}`}
                             aria-label={`${s.label}, foto ${j + 1}`}
                           >
-                            <Image
+                            <Photo
                               src={p.url}
+                              onFail={() => drop(p.url)}
                               alt={p.caption ?? `${s.label}, foto ${j + 1}`}
-                              fill
                               sizes={j % 3 === 0 ? "(min-width: 1180px) 900px, (min-width: 640px) 70vw, 100vw" : "(min-width: 1180px) 450px, (min-width: 640px) 35vw, 50vw"}
                               quality={75}
                               loading="lazy"
@@ -300,12 +304,12 @@ export function HouseGallery({
             </div>
             <div className="relative min-h-0 flex-1">
               <div key={open} className="vpo-photo-in absolute inset-x-3 inset-y-0 sm:inset-x-24">
-                <Image src={flat[open].url} alt={flat[open].caption ?? `${title}, foto ${open + 1}`} fill sizes="100vw" quality={85} className="object-contain" priority />
+                <Photo src={flat[open].url} alt={flat[open].caption ?? `${title}, foto ${open + 1}`} sizes="100vw" quality={85} className="object-contain" priority />
               </div>
               {/* a próxima foto já vai carregando */}
               {n > 1 && (
                 <div className="pointer-events-none absolute h-px w-px overflow-hidden opacity-0" aria-hidden>
-                  <Image src={flat[(open + 1) % n].url} alt="" fill sizes="100vw" quality={85} />
+                  <Photo src={flat[(open + 1) % n].url} alt="" sizes="100vw" quality={85} />
                 </div>
               )}
               {n > 1 && (
@@ -332,7 +336,7 @@ export function HouseGallery({
                   aria-label={`Foto ${i + 1}`}
                   aria-current={i === open}
                 >
-                  <Image src={p.url} alt="" fill sizes="96px" quality={60} className="object-cover" loading="lazy" />
+                  <Photo src={p.url} alt="" sizes="96px" quality={60} className="object-cover" loading="lazy" />
                 </button>
               ))}
             </div>

@@ -33,6 +33,8 @@ export type SearchParams = {
   startDate?: string;
   endDate?: string;
   pax?: Partial<PaxConfig>;
+  /** Casas: cota primeiro estas (as que o cliente está vendo com os filtros). */
+  priorityIds?: string[];
 };
 
 /** Preço mínimo de venda exigido pelo fornecedor (na moeda dele). */
@@ -128,6 +130,16 @@ export type ProductSummary = {
     code?: string | null;
     /** Vitrine sem datas: `lines` = 1 diária de referência ("a partir de … por noite"). */
     fromNightly?: boolean;
+    /** Sem diária de referência: o preço só aparece com datas. */
+    noPrice?: boolean;
+    /** Livre nas datas, com o total ainda em cálculo (`lines` = diária de referência). */
+    pricing?: boolean;
+    /** Endereço (número e rua), para a busca da casa. Não vai para a tela. */
+    street?: string | null;
+    gameRoom?: boolean;
+    spa?: boolean;
+    /** O condomínio cobra uma taxa na chegada, fora do total. */
+    localFee?: boolean;
   };
   /** Chip eSIM: dados para o card e para os filtros. */
   chip?: ChipInfo;
@@ -158,8 +170,8 @@ export type HouseContent = {
   bedrooms: { floor: string | null; name: string; beds: string; privateBath: boolean; theme: string | null }[];
   notices: string[];
   resortAmenities: string[];
-  /** Descrição original (em inglês). */
-  original: string;
+  /** Descrição completa, já em português, em blocos com título. */
+  text: { title: string | null; lines: string[] }[];
   photos: { url: string; caption: string | null; room: string }[];
   pois: { key: string; name: string; km: number; minutes: number }[];
   coordinates: { lat: number; lng: number } | null;
@@ -292,8 +304,8 @@ export interface SupplierAdapter {
   manualIssue?: boolean;
   destinations(): { id: string; name: string }[];
   search(params: SearchParams): Promise<ProductSummary[]>;
-  /** Casas: quantas casas livres ainda estão sem preço na última busca destes parâmetros. */
-  pendingQuotes?(params: SearchParams): number;
+  /** Casas: as livres que ainda estão sem preço na última busca destes parâmetros. */
+  pendingHouses?(params: SearchParams): ProductSummary[];
   /** Casas: vitrine sem datas (diária de referência em `lines`, `house.fromNightly`). */
   showcase?(): Promise<ProductSummary[]>;
   /** Casas: calendário de disponibilidade. */

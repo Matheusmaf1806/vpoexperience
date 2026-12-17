@@ -1,9 +1,9 @@
 /**
  * Separa as fotos das casas por ambiente (piscina, fachada, salas, cozinha, quartos, banheiros…) e
- * escolhe a melhor capa. A Master só manda nomes de arquivo como legenda, então cada foto é lida pelo
+ * escolhe a capa (a fachada). A Master só manda nomes de arquivo como legenda, então cada foto é lida pelo
  * Vision do macOS (offline e grátis), por isso este script roda num Mac, não na Vercel.
  *
- *   npm run fotos:ambientes                 casas novas ou com fotos trocadas
+ *   npm run fotos:ambientes                 casas novas ou cuja capa saiu do ar (a Master trocou as fotos)
  *   npm run fotos:ambientes -- --force      refaz todas
  *   npm run fotos:ambientes -- --limit 20   só as 20 primeiras pendentes
  *   npm run fotos:ambientes -- --ids 392135,379973
@@ -22,7 +22,7 @@ import { and, eq } from "drizzle-orm";
 import { closeDb, getDb } from "../src/server/db";
 import { housePhotos } from "../src/server/db/schema";
 import { createMvhFromEnv, MVH_CODE } from "../src/server/suppliers/mvh/adapter";
-import { classifyPhoto, pickCover, smoothRooms } from "../src/server/suppliers/mvh/content";
+import { classifyPhoto, labelSignature, pickCover, smoothRooms } from "../src/server/suppliers/mvh/content";
 
 const run = promisify(execFile);
 const BIN = path.join(import.meta.dirname, "vision/classify");
@@ -62,17 +62,35 @@ async function pool<T>(items: T[], n: number, fn: (x: T, i: number) => Promise<v
 
 type Vision = { caption: string | null; labels: Record<string, number> };
 
+/** Em quantas casas cada foto aparece: a partir de 3 é foto do condomínio e não serve de fachada. */
+const seenIn = new Map<string, number>();
+function countPhotos(vision: Vision[]) {
+  for (const k of new Set(vision.map((v) => labelSignature(v.labels)))) seenIn.set(k, (seenIn.get(k) ?? 0) + 1);
+}
+const shared = (labels: Record<string, number>) => (seenIn.get(labelSignature(labels)) ?? 0) >= 3;
+
+/** A foto ainda existe na Master? Na dúvida (rede), considera que sim. */
+async function gone(url: string): Promise<boolean> {
+  try {
+    const res = await fetch(url, { method: "HEAD", signal: AbortSignal.timeout(15_000) });
+    return res.status === 403 || res.status === 404 || res.status === 410;
+  } catch {
+    return false;
+  }
+}
+
 function classify(photos: { url: string; caption: string | null; labels: Record<string, number> }[]) {
   const rooms = smoothRooms(photos.map((p) => classifyPhoto(p.labels, p.caption)));
   const out = photos.map((p, i) => ({ url: p.url, room: rooms[i] }));
   const vision: Vision[] = photos.map((p) => ({ caption: p.caption, labels: p.labels }));
-  return { out, vision, cover: pickCover(out) };
+  return { out, vision, cover: pickCover(out.map((p, i) => ({ ...p, labels: photos[i].labels })), shared) };
 }
 
 /** Reaplica as regras aos rótulos guardados, sem baixar fotos nem chamar a Master. */
 async function reclassify() {
   const db = getDb();
   const rows = await db.select().from(housePhotos).where(eq(housePhotos.supplierCode, MVH_CODE));
+  for (const r of rows) if (r.vision) countPhotos(r.vision as Vision[]);
   let n = 0;
   let missing = 0;
   for (const r of rows) {
@@ -101,8 +119,19 @@ async function main() {
   const db = getDb();
 
   const ids = opt("ids")?.split(",").map((s) => s.trim()).filter(Boolean);
-  const units = (await mvh.units()).filter((u) => (ids ? ids.includes(String(u.unit_id)) : Number(u.display_nightly_rate) > 0));
-  const done = new Map((await db.select({ id: housePhotos.productId, photos: housePhotos.photos }).from(housePhotos).where(eq(housePhotos.supplierCode, MVH_CODE))).map((r) => [r.id, (r.photos as { url: string }[]).map((p) => p.url).join("|")]));
+  const units = (await mvh.units()).filter((u) => !ids || ids.includes(String(u.unit_id)));
+  const rows = await db.select({ id: housePhotos.productId, photos: housePhotos.photos, cover: housePhotos.cover, vision: housePhotos.vision }).from(housePhotos).where(eq(housePhotos.supplierCode, MVH_CODE));
+  for (const r of rows) if (r.vision) countPhotos(r.vision as Vision[]);
+  const done = new Map(rows.map((r) => [r.id, (r.photos as { url: string }[]).map((p) => p.url).join("|")]));
+  // a Master trocou as fotos da casa (a capa guardada não existe mais): lê de novo
+  if (!ids && !flag("force")) {
+    const stale: string[] = [];
+    await pool(rows, 12, async (r) => {
+      if (r.cover && (await gone(r.cover))) stale.push(r.id);
+    });
+    for (const id of stale) done.delete(id);
+    if (stale.length) console.log(`${stale.length} casas com a capa fora do ar: ${stale.join(", ")}`);
+  }
   const limit = Number(opt("limit") ?? Infinity);
   console.log(`${units.length} casas; ${done.size} já processadas.`);
 

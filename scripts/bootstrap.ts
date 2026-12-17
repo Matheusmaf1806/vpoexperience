@@ -1,26 +1,29 @@
 /**
  * Prepara um banco novo (produção) com o mínimo para a loja abrir. Roda no deploy depois das
- * migrações (vercel-build) e só cria o que falta: nunca altera nem apaga o que já existe.
+ * migrações (vercel-build). Só cria o que falta, e nunca mexe no que a VPO configurou; a exceção são as
+ * fotos das casas, que acompanham o arquivo do repositório.
  *   - fornecedores, configurações e cotação inicial do dólar;
  *   - a loja da VPO (com a marca) e a margem padrão;
  *   - o primeiro usuário do painel (equipe@vpoexperience.com) com senha aleatória, mostrada uma vez no log;
+ *   - a seleção Luxury inicial (data/luxury.json), uma única vez: depois vale o que estiver no painel;
  *   - as fotos das casas separadas por cômodo (data/house-photos.json, gerado no Mac pelo
  *     `npm run fotos:ambientes` e exportado com `npm run fotos:exportar`).
  */
 import "./env";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { closeDb, getDb, resolveDatabaseUrl } from "../src/server/db";
-import { affiliates, fxRates, housePhotos, marginRules, settings, subrinhoUsers, suppliers } from "../src/server/db/schema";
+import { affiliates, fxRates, housePhotos, luxuryHouses, marginRules, settings, subrinhoUsers, suppliers } from "../src/server/db/schema";
 import { createSubrinhoUser } from "../src/server/admin/affiliates";
 import { upsertMarginRule } from "../src/server/admin/margins";
 import { updateBranding } from "../src/server/admin/branding";
 import { recordFxRate } from "../src/server/fx";
 import { photo } from "../src/lib/images";
 import { VPO_SLUG } from "../src/lib/vpo";
-import { DEFAULT_SETTINGS } from "../src/server/settings";
+import { DEFAULT_SETTINGS, writeSetting } from "../src/server/settings";
+import { MVH_CODE } from "../src/server/suppliers/mvh/adapter";
 import { SUPPLIERS } from "../src/server/suppliers/registry";
 
 if (!resolveDatabaseUrl()) {
@@ -67,16 +70,28 @@ if (!store) {
 }
 
 type Row = { s: string; p: string; photos: unknown; cover: string | null };
-const rows = JSON.parse(readFileSync(path.join(import.meta.dirname, "../data/house-photos.json"), "utf8")) as Row[];
+const raw = readFileSync(path.join(import.meta.dirname, "../data/house-photos.json"), "utf8");
+const rows = JSON.parse(raw) as Row[];
 const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(housePhotos);
-if (n < rows.length) {
+const version = createHash("sha1").update(raw).digest("hex").slice(0, 12);
+const [seen] = await db.select().from(settings).where(eq(settings.key, "housePhotosVersion"));
+if (n < rows.length || seen?.value !== version) {
   for (let i = 0; i < rows.length; i += 200) {
     await db
       .insert(housePhotos)
       .values(rows.slice(i, i + 200).map((r) => ({ supplierCode: r.s, productId: r.p, photos: r.photos, cover: r.cover })))
-      .onConflictDoNothing();
+      .onConflictDoUpdate({ target: [housePhotos.supplierCode, housePhotos.productId], set: { photos: sql`excluded.photos`, cover: sql`excluded.cover` } });
   }
+  await writeSetting(db, "housePhotosVersion", version);
   done.push(`fotos de ${rows.length} casas`);
+}
+
+const [lux] = await db.select().from(settings).where(eq(settings.key, "luxurySeeded"));
+if (!lux) {
+  const ids = JSON.parse(readFileSync(path.join(import.meta.dirname, "../data/luxury.json"), "utf8")) as string[];
+  await db.insert(luxuryHouses).values(ids.map((productId) => ({ supplierCode: MVH_CODE, productId }))).onConflictDoNothing();
+  await writeSetting(db, "luxurySeeded", true);
+  done.push(`seleção Luxury com ${ids.length} casas`);
 }
 
 console.log(done.length ? `✔ Banco preparado: ${done.join(", ")}` : "✔ Banco já estava preparado");

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, CalendarX2, Clock3, Info, MapPin, Ruler, Thermometer, Users, BedDouble, Bath } from "lucide-react";
+import { BadgeCheck, Bath, BedDouble, CalendarX2, CigaretteOff, Clock3, Info, MapPin, PartyPopper, PawPrint, Ruler, Thermometer, Users } from "lucide-react";
 import { TrackEvent } from "../../_components/tracking";
 import { VpoPrint } from "@/components/brand";
 import { CountUp } from "@/components/count-up";
@@ -9,7 +9,9 @@ import { parseProductRef, productRef } from "@/server/suppliers/refs";
 import { getProductDetail, houseCalendar, houseShowcase } from "@/server/catalog";
 import { km, ROOM_LABEL, ROOM_ORDER } from "@/server/suppliers/mvh/content";
 import { LANDMARKS } from "@/lib/landmarks";
+import { LOCAL_FEE } from "@/server/suppliers/mvh/local-fees";
 import { getAdapter } from "@/server/suppliers/registry";
+import type { HouseContent, ProductSummary } from "@/server/suppliers/types";
 import { mediaUrl } from "@/server/media";
 import { brl, date } from "@/lib/format";
 import { photo } from "@/lib/images";
@@ -22,17 +24,34 @@ import { AddToCartForm } from "../../_components/add-to-cart";
 import { PaxStepper } from "../../_components/pax-stepper";
 import { PriceTag } from "../../_components/price-tag";
 import { HouseGallery } from "../../_components/house-gallery";
-import { HouseCard, bathroomsLabel } from "../../_components/house-card";
+import { HouseCard, LuxuryBadge, bathroomsLabel } from "../../_components/house-card";
 import { HouseCalendar } from "../../_components/house-calendar";
 import { HouseMap } from "../../_components/house-map";
 import { FeatureIcon } from "../../_components/feature-icon";
-import { addToCartAction } from "../../actions";
+import { FavoriteButton, ShareButton } from "../../_components/favorites";
+import { ReadMore } from "../../_components/read-more";
+import { ExtrasShelf } from "../../_components/extras-shelf";
+import { addToCartAction, setExtraAction } from "../../actions";
+import { cartExtras } from "../../_lib/store";
+import { luxurySet } from "@/server/luxury";
+import { getCancellationRules } from "@/server/settings";
+import { cancellationTiers } from "@/lib/cancellation";
+import { houseRules, type HouseRule } from "@/lib/house-rules";
+import type { Decimal } from "@/server/pricing/money";
 
 // Consulta o conteúdo da casa e a cotação das datas na administradora; "Reservar" cota de novo.
 export const maxDuration = 60;
 
 const usd = (v: number) => `US$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-const SHARE_COLORS: Record<string, string> = { rent: "bg-ink", fees: "bg-ink/45", tax: "bg-accent", clean: "bg-accent/45", damage: "bg-ink/25", heat: "bg-ink/15" };
+
+/** Fatias do total em reais, com os centavos fechando exatamente no valor cobrado. */
+function priceParts(total: Decimal, parts: { key: string; label: string; share: number }[]) {
+  const values = parts.map((b) => ({ ...b, value: total.mul(b.share).toDecimalPlaces(2) }));
+  const rest = total.minus(values.reduce((a, b) => a.plus(b.value), total.mul(0)));
+  return values.map((b, i) => ({ ...b, value: (i === 0 ? b.value.plus(rest) : b.value).toFixed(2) }));
+}
+
+const RULE_ICON: Record<HouseRule["key"], React.ReactNode> = { horario: <Clock3 />, hospedes: <Users />, fumo: <CigaretteOff />, animais: <PawPrint />, festas: <PartyPopper />, ar: <Thermometer /> };
 
 function Fact({ n, label, icon }: { n: string; label: string; icon: React.ReactNode }) {
   return (
@@ -48,6 +67,22 @@ function Fact({ n, label, icon }: { n: string; label: string; icon: React.ReactN
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return <p className="text-[12px] font-medium uppercase tracking-[0.28em] text-accent-ink">{children}</p>;
+}
+
+/** Abertura da descrição, escrita com os dados da casa. */
+function aboutHouse(h: NonNullable<ProductSummary["house"]>, hc: HouseContent | null): string {
+  const has = (k: string) => hc?.features.some((f) => f.key === k);
+  const park = hc?.pois.length ? [...hc.pois].sort((a, b) => a.minutes - b.minutes)[0] : null;
+  const extra = [h.privatePool ? "piscina privativa" : null, has("spa") || h.spa ? "spa" : null, has("games") || h.gameRoom ? "sala de jogos" : null].filter((x): x is string => !!x);
+  const list = extra.length > 1 ? `${extra.slice(0, -1).join(", ")} e ${extra.at(-1)}` : extra[0];
+  return [
+    `${h.type ?? "Casa"} com ${h.bedrooms} ${h.bedrooms === 1 ? "quarto" : "quartos"} e ${bathroomsLabel(h.bathrooms)}, para até ${h.maxGuests} hóspedes${h.community ? `, em ${h.community}` : ""}.`,
+    list ? `Tem ${list}.` : null,
+    "A cozinha é completa, e a casa é só da sua família durante toda a estadia.",
+    park ? `Fica a cerca de ${park.minutes} minutos de carro de ${park.name}.` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** Primeiro período livre de `nights` noites a partir de `from` (sugestão quando o cliente ainda não escolheu as datas). */
@@ -104,18 +139,21 @@ export default async function HouseDetail({ params, searchParams }: { params: Pr
   const childRule = p.paxRules.find((r) => r.type === "CHILD");
   const self = `${sb}/casas/${ref}`;
   const cancel = o?.attributes?.find((a) => a.label === "Cancelamento");
+  const [isLuxury, extras, tiers] = await Promise.all([luxurySet(db).then((f) => f(supplier, productId)), cartExtras(store), getCancellationRules(db).then(cancellationTiers)]);
   const capacity = adultRule?.max ?? h?.maxGuests ?? 0;
   const guests = d.adultos + d.criancas;
   const tooMany = capacity > 0 && guests > capacity;
   const available = !!o?.available && !!o.price;
+  const localFees = o?.notes?.filter((n) => n.startsWith(LOCAL_FEE)) ?? [];
   const reason = !o?.available && !tooMany ? (o?.notes?.find((n) => !/^Já inclui/.test(n)) ?? "A casa não está disponível para estas datas.") : null;
   const keepPax = { adultos: String(d.adultos), criancas: String(d.criancas) };
   const q = toQuery({ checkin: d.checkin, checkout: d.checkout, adultos: d.adultos, criancas: d.criancas });
 
   const photos = hc?.photos.length ? hc.photos : (p.gallery?.length ? p.gallery : [p.imageUrl ?? photo("villaPool", 1800)]).map((url) => ({ url, caption: null, room: "other" }));
   const floors = hc ? [...new Set(hc.bedrooms.map((b) => b.floor ?? ""))] : [];
+  const rules = houseRules({ checkIn: hc?.rules.checkIn, checkOut: hc?.rules.checkOut, maxGuests: capacity || null });
+  const about = h ? aboutHouse(h, hc) : null;
   const themes = hc ? hc.bedrooms.filter((b) => b.theme).map((b) => b.theme!) : [];
-  const fees = (o?.notes ?? []).filter((n) => /^Já inclui/.test(n));
   // no tour de fotos, ao lado dos quartos: as camas de cada um
   const galleryNotes: Record<string, string[]> = hc?.bedrooms.length
     ? { bedroom: hc.bedrooms.map((b) => `${b.name}: ${b.beds}${b.privateBath ? ", banheiro próprio" : ""}${b.theme ? `, tema ${b.theme}` : ""}`) }
@@ -171,6 +209,11 @@ export default async function HouseDetail({ params, searchParams }: { params: Pr
             </span>
           </h1>
         </div>
+        <div className="flex items-center gap-2">
+          {isLuxury && <LuxuryBadge className="mr-1" />}
+          <FavoriteButton houseRef={ref} />
+          <ShareButton title={p.title} />
+        </div>
       </div>
 
       <div className="mt-8">
@@ -186,6 +229,33 @@ export default async function HouseDetail({ params, searchParams }: { params: Pr
               <Fact n={String(h.maxGuests)} label="hóspedes" icon={<Users className="h-5 w-5" strokeWidth={1.6} />} />
               {hc?.sqft ? <Fact n={`${Math.round(hc.sqft * 0.0929).toLocaleString("pt-BR")} m²`} label="de casa" icon={<Ruler className="h-5 w-5" strokeWidth={1.6} />} /> : null}
             </div>
+          )}
+
+          {about && (
+            <section data-rise>
+              <Eyebrow>Sobre a casa</Eyebrow>
+              <div className="mt-6">
+                {hc && hc.text.length > 0 ? (
+                  <ReadMore>
+                    <p className="max-w-3xl text-[17px] leading-relaxed text-ink/85">{about}</p>
+                    <div className="mt-8 space-y-7">
+                      {hc.text.map((b, i) => (
+                        <div key={i}>
+                          {b.title && <h3 className="text-[16px] font-semibold text-ink">{b.title}</h3>}
+                          <ul className={`${b.title ? "mt-2.5" : ""} max-w-3xl list-disc space-y-1.5 pl-5 text-[15px] leading-relaxed text-ink/75 marker:text-accent`}>
+                            {b.lines.map((l) => (
+                              <li key={l}>{l}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  </ReadMore>
+                ) : (
+                  <p className="max-w-3xl text-[17px] leading-relaxed text-ink/85">{about}</p>
+                )}
+              </div>
+            </section>
           )}
 
           {hc && hc.features.length > 0 && (
@@ -275,7 +345,7 @@ export default async function HouseDetail({ params, searchParams }: { params: Pr
                 fitTo={["casa", "wdw", "uo", "seaworld"]}
                 focusId="casa"
                 points={[
-                  { id: "casa", kind: "house", lat: hc.coordinates.lat, lng: hc.coordinates.lng, label: "A casa" },
+                  { id: "casa", kind: "house", lat: hc.coordinates.lat, lng: hc.coordinates.lng, label: "A casa", pin: true },
                   ...LANDMARKS.map((l) => ({ id: l.key, kind: "poi" as const, lat: l.lat, lng: l.lng, label: l.short, icon: l.icon, group: l.group, minZoom: l.minZoom, maxZoom: l.maxZoom, showLabel: l.label })),
                 ]}
               />
@@ -283,64 +353,66 @@ export default async function HouseDetail({ params, searchParams }: { params: Pr
             </section>
           )}
 
-          {hc && (hc.rules.checkIn || hc.notices.length > 0 || hc.rules.poolHeat || hc.rules.depositUsd) && (
-            <section data-rise>
-              <Eyebrow>Bom saber</Eyebrow>
-              <dl className="mt-7 grid gap-px overflow-hidden rounded-[1.5rem] bg-line sm:grid-cols-2">
-                {hc.rules.checkIn && (
-                  <div className="bg-[#f6f4f1] p-5">
-                    <dt className="flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.18em] text-muted">
-                      <Clock3 className="h-4 w-4" /> Entrada e saída
-                    </dt>
-                    <dd className="mt-2 text-[16px] text-ink">
-                      Check-in a partir das {hc.rules.checkIn}
-                      {hc.rules.checkOut ? `, check-out até as ${hc.rules.checkOut}` : ""}
-                    </dd>
-                  </div>
+          <section data-rise>
+            <Eyebrow>Bom saber</Eyebrow>
+            <div className="mt-7 grid gap-4 lg:grid-cols-2">
+              <div className="rounded-[1.5rem] bg-white p-6 ring-1 ring-black/[0.06]">
+                <h3 className="text-[19px] font-medium tracking-[-0.02em]">Política de cancelamento</h3>
+                {tiers.length > 0 ? (
+                  <ul className="mt-4 space-y-3.5">
+                    {tiers.map((t) => (
+                      <li key={t.when} className="text-[15px] leading-snug">
+                        <span className="block font-medium text-ink">{t.when.charAt(0).toUpperCase() + t.when.slice(1)}</span>
+                        <span className="text-muted">{t.what.charAt(0).toUpperCase() + t.what.slice(1)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-4 text-[15px] leading-relaxed text-ink/75">{cancel ? `${cancel.value}.` : "A regra desta reserva aparece antes do pagamento."} A condição que vale é sempre a mostrada no checkout, antes de você pagar.</p>
                 )}
-                {hc.rules.poolHeat && (
-                  <div className="bg-[#f6f4f1] p-5">
-                    <dt className="flex items-center gap-2 text-[12px] font-medium uppercase tracking-[0.18em] text-muted">
-                      <Thermometer className="h-4 w-4" /> Piscina aquecida
-                    </dt>
-                    <dd className="mt-2 text-[16px] text-ink">
-                      {hc.rules.poolHeat.included
-                        ? "Aquecimento incluso no preço."
-                        : `Opcional: ${usd(hc.rules.poolHeat.dailyUsd)} por dia${hc.rules.poolHeat.minDays > 1 ? `, mínimo de ${hc.rules.poolHeat.minDays} dias` : ""}, pago à parte.`}
-                    </dd>
-                  </div>
-                )}
-                {hc.rules.depositUsd && (
-                  <div className="bg-[#f6f4f1] p-5">
-                    <dt className="text-[12px] font-medium uppercase tracking-[0.18em] text-muted">Caução</dt>
-                    <dd className="mt-2 text-[16px] text-ink">{usd(hc.rules.depositUsd)}, devolvida depois da estadia.</dd>
-                  </div>
-                )}
-                {hc.rules.minNights > 1 && (
-                  <div className="bg-[#f6f4f1] p-5">
-                    <dt className="text-[12px] font-medium uppercase tracking-[0.18em] text-muted">Estadia mínima</dt>
-                    <dd className="mt-2 text-[16px] text-ink">{hc.rules.minNights} noites</dd>
-                  </div>
-                )}
-                {hc.notices.map((n) => (
-                  <div key={n} className="bg-[#f6f4f1] p-5 sm:col-span-2">
-                    <dd className="flex gap-3 text-[15px] text-ink/80">
+                <Link href={`${sb}/cancelamento`} className="vpo-link mt-5 inline-block text-[14px] font-medium text-ink">
+                  Ver a política completa
+                </Link>
+              </div>
+              <div className="rounded-[1.5rem] bg-white p-6 ring-1 ring-black/[0.06]">
+                <h3 className="text-[19px] font-medium tracking-[-0.02em]">Regras da casa</h3>
+                <ul className="mt-4 space-y-3">
+                  {rules.map((r) => (
+                    <li key={r.key} className="flex gap-3 text-[15px] leading-snug text-ink/80">
+                      <span className="mt-0.5 text-accent-ink [&_svg]:h-[18px] [&_svg]:w-[18px] [&_svg]:stroke-[1.7]">{RULE_ICON[r.key]}</span> {r.short}
+                    </li>
+                  ))}
+                </ul>
+                <Link href={`${sb}/termos#regras`} className="vpo-link mt-5 inline-block text-[14px] font-medium text-ink">
+                  Ver as regras completas
+                </Link>
+              </div>
+            </div>
+            {hc && (hc.rules.poolHeat || hc.rules.depositUsd || hc.rules.minNights > 1 || hc.notices.length > 0) && (
+              <ul className="mt-6 space-y-3">
+                {[
+                  hc.rules.poolHeat ? (hc.rules.poolHeat.included ? "Aquecimento da piscina incluso no preço." : `Aquecimento da piscina opcional: ${usd(hc.rules.poolHeat.dailyUsd)} por dia${hc.rules.poolHeat.minDays > 1 ? `, mínimo de ${hc.rules.poolHeat.minDays} dias seguidos` : ""}, contratado à parte.`) : null,
+                  hc.rules.depositUsd ? `Caução de ${usd(hc.rules.depositUsd)}, devolvida depois da estadia.` : null,
+                  hc.rules.minNights > 1 ? `Estadia mínima de ${hc.rules.minNights} noites.` : null,
+                  ...hc.notices,
+                ]
+                  .filter((x): x is string => !!x)
+                  .map((n) => (
+                    <li key={n} className="flex gap-3 text-[15px] leading-snug text-ink/75">
                       <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" /> {n}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              {hc.original && (
-                <details className="group mt-6">
-                  <summary className="vpo-link inline cursor-pointer list-none text-[14px] font-medium text-ink">
-                    <span className="group-open:hidden">Ler a descrição completa da administradora (em inglês)</span>
-                    <span className="hidden group-open:inline">Esconder a descrição</span>
-                  </summary>
-                  <p className="mt-5 whitespace-pre-line rounded-[1.5rem] bg-white p-6 text-[14px] leading-relaxed text-ink/75 ring-1 ring-black/[0.06]">{hc.original}</p>
-                </details>
-              )}
-            </section>
-          )}
+                    </li>
+                  ))}
+              </ul>
+            )}
+          </section>
+
+          <section data-rise id="extras" className="scroll-mt-28">
+            <Eyebrow>Complete a sua estadia</Eyebrow>
+            <h2 className="mt-4 text-[clamp(1.8rem,3vw,2.6rem)] font-light leading-[1.05] tracking-[-0.04em]">A gente cuida do resto da viagem.</h2>
+            <div className="mt-8">
+              <ExtrasShelf initial={extras} action={setExtraAction.bind(null, slug)} pool={h?.privatePool ?? true} />
+            </div>
+          </section>
         </div>
 
         {/* ───────── Reserva ───────── */}
@@ -367,24 +439,39 @@ export default async function HouseDetail({ params, searchParams }: { params: Pr
               {available && o.price ? (
                 <>
                   <PriceTag pix={o.price.pix} plan={o.price.plan} commission={o.price.commission} note={`${nights} noite${nights > 1 ? "s" : ""}${nights > 1 ? ` · ≈ ${brl(Number(o.price.pix.div(nights).toFixed(0)))}/noite` : ""}`} />
+                  {localFees.length ? (
+                    localFees.map((n) => (
+                      <p key={n} className="rounded-2xl bg-amber-50 px-3.5 py-2.5 text-[13px] font-medium leading-relaxed text-amber-900">
+                        {n}
+                      </p>
+                    ))
+                  ) : (
+                    <>
+                      <p className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[13px] font-semibold text-emerald-800">
+                        <BadgeCheck className="h-4 w-4" /> Preço com tudo incluído
+                      </p>
+                      <p className="!mt-2 text-[12px] text-muted">Taxas e impostos já estão no total.</p>
+                    </>
+                  )}
                   {hc?.breakdown && hc.breakdown.length > 1 && (
-                    <div>
-                      <div className="flex h-2 overflow-hidden rounded-full">
-                        {hc.breakdown.map((b) => (
-                          <span key={b.key} className={`${SHARE_COLORS[b.key] ?? "bg-ink/20"} vpo-bar`} style={{ width: `${b.share * 100}%` }} />
-                        ))}
-                      </div>
-                      <ul className="mt-3 space-y-1.5 text-[13px]">
-                        {hc.breakdown.map((b) => (
+                    <details className="group !mt-3 text-[13px]">
+                      <summary className="vpo-link inline cursor-pointer list-none text-muted hover:text-ink">
+                        <span className="group-open:hidden">Ver detalhes do preço</span>
+                        <span className="hidden group-open:inline">Esconder detalhes</span>
+                      </summary>
+                      <ul className="mt-3 space-y-1.5">
+                        {priceParts(o.price.pix, hc.breakdown).map((b) => (
                           <li key={b.key} className="flex items-center justify-between gap-3">
-                            <span className="inline-flex items-center gap-2 text-ink/75">
-                              <span className={`h-2 w-2 rounded-full ${SHARE_COLORS[b.key] ?? "bg-ink/20"}`} /> {b.label}
-                            </span>
-                            <span className="text-ink tabular">{brl(o.price!.pix.mul(b.share).toFixed(2))}</span>
+                            <span className="text-ink/75">{b.label}</span>
+                            <span className="text-ink tabular">{brl(b.value)}</span>
                           </li>
                         ))}
+                        <li className="flex items-center justify-between gap-3 border-t border-line pt-2 font-semibold text-ink">
+                          <span>Total no Pix</span>
+                          <span className="tabular">{brl(o.price.pix)}</span>
+                        </li>
                       </ul>
-                    </div>
+                    </details>
                   )}
                 </>
               ) : tooMany ? (
@@ -401,20 +488,14 @@ export default async function HouseDetail({ params, searchParams }: { params: Pr
                 </div>
               )}
 
-              {available && (
-                <div className="space-y-2">
-                  {cancel && (
-                    <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold ${o.freeCancellationUntil ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>
-                      {o.freeCancellationUntil && <BadgeCheck className="h-3.5 w-3.5" />}
-                      {cancel.value}
-                    </span>
-                  )}
-                  {fees.map((n) => (
-                    <p key={n} className="text-[12px] leading-relaxed text-muted">
-                      {n}
-                    </p>
-                  ))}
-                </div>
+              {available && (tiers.length > 0 || cancel) && (
+                <p className="text-[13px] leading-relaxed text-muted">
+                  <span className="font-medium text-ink">Cancelamento: </span>
+                  {tiers.length > 0 ? `${tiers[0].when}, ${tiers[0].what}. ` : `${cancel!.value}. `}
+                  <Link href={`${sb}/cancelamento`} className="vpo-link text-ink">
+                    Ver regras
+                  </Link>
+                </p>
               )}
 
               {o && (available || tooMany) && (
@@ -431,7 +512,7 @@ export default async function HouseDetail({ params, searchParams }: { params: Pr
                   {capacity > 0 && <p className="mt-2 text-[12px] text-muted">Até {capacity} hóspedes, contando adultos e crianças.</p>}
                 </AddToCartForm>
               )}
-              <p className="text-[12px] leading-relaxed text-muted">Ao reservar, confirmamos de novo com a administradora a disponibilidade e o valor final.</p>
+              <p className="text-[12px] leading-relaxed text-muted">Ao reservar, conferimos de novo a disponibilidade. O total mostrado é o que você paga.</p>
             </div>
           </div>
         </aside>

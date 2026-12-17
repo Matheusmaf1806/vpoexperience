@@ -14,7 +14,8 @@ import { checkCouponValidity, computeCoupon, type CouponDef } from "@/server/cou
 import { minSellPriceOf, priceCart, type PricedCart } from "@/server/pricing/cart-pricing";
 import { loadPricingContext } from "@/server/pricing/context";
 import { d } from "@/server/pricing/money";
-import { getSettings } from "@/server/settings";
+import { getCancellationRules, getSettings } from "@/server/settings";
+import { cancellationLine } from "@/lib/cancellation";
 import { getAdapter } from "@/server/suppliers/registry";
 import { SupplierError, SupplierIntegrationError, type Quote } from "@/server/suppliers/types";
 import { shortCode, sha256 } from "@/lib/random";
@@ -83,6 +84,12 @@ export function cleanDestination(v: string | null | undefined): string | null {
   return t || null;
 }
 
+/** Detalhes guardados no item. Com a política da VPO publicada, é ela que vale (carrinho, checkout e voucher). */
+export async function itemDetails(tx: Tx, q: Quote) {
+  const line = q.category === "HOUSES" ? cancellationLine(await getCancellationRules(tx)) : null;
+  return { ...q.details, paxRules: q.paxRules, ...(line ? { cancellation: line, nonRefundable: false } : {}) };
+}
+
 /** `destination`: a cidade da vitrine (ex.: "Paris"), só para sugerir o que combina com a viagem. */
 export async function addQuoteToCart(tx: Tx, cart: Cart, q: Quote, extra: { destination?: string | null } = {}): Promise<CartItem> {
   assertOpen(cart);
@@ -109,7 +116,7 @@ export async function addQuoteToCart(tx: Tx, cart: Cart, q: Quote, extra: { dest
       pax: q.pax,
       lines: q.lines,
       costCurrency: q.currency,
-      details: { ...q.details, paxRules: q.paxRules },
+      details: await itemDetails(tx, q),
       supplierQuoteRef: q.quoteRef,
     })
     .returning();
@@ -179,7 +186,7 @@ export async function changeItemPax(tx: Tx, cart: Cart, itemId: string, pax: Pax
       lines: q.lines,
       costCurrency: q.currency,
       subtitle: noEmDash(q.subtitle),
-      details: { ...q.details, paxRules: q.paxRules },
+      details: await itemDetails(tx, q),
       supplierQuoteRef: q.quoteRef,
       quotedAt: new Date(),
     })

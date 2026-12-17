@@ -315,11 +315,35 @@ export function smoothRooms(items: { room: HouseRoom; sure: boolean }[]): HouseR
   return out;
 }
 
-/** Capa: a primeira foto da Master se for piscina ou fachada; senão a primeira de piscina, depois a de fachada. */
-export function pickCover(photos: { url: string; room: HouseRoom }[]): string | null {
+/** Assinatura dos rótulos de uma foto: a mesma foto do condomínio se repete em várias casas. */
+export const labelSignature = (labels: Record<string, number>) => JSON.stringify(Object.entries(labels).sort(([a], [b]) => a.localeCompare(b)));
+
+/** Quanto a foto parece a fachada da casa, vista da rua (garagem, porta, telhado), e não o quintal, a piscina ou a vista. */
+export function facadeScore(labels: Record<string, number>): number {
+  const v = (...keys: string[]) => Math.max(0, ...keys.map((k) => labels[k] ?? 0));
+  if (v("outdoor") < 45) return 0;
+  return (
+    v("house_single", "domicile") * 1.5 + v("driveway", "garage") * 1.2 + v("building") * 0.3 + v("door", "window") * 0.3 + v("roof") * 0.4 -
+    v("pool", "swimming_pool", "water", "liquid") * 1.2 - v("table", "chair", "furniture", "patio", "deck") - v("people", "animal", "statue", "art") * 0.5 - v("interior_room")
+  );
+}
+const FACADE_MIN = 28;
+
+/**
+ * Capa da casa: a melhor foto da fachada. Sem fachada confiável, a primeira da Master que não seja
+ * piscina nem planta, e por último qualquer uma. `shared` = fotos do condomínio repetidas em várias casas.
+ */
+export function pickCover(photos: { url: string; room: HouseRoom; labels?: Record<string, number> }[], shared: (labels: Record<string, number>) => boolean = () => false): string | null {
   if (!photos.length) return null;
-  if (photos[0].room === "pool" || photos[0].room === "outside") return photos[0].url;
-  return (photos.find((p) => p.room === "pool") ?? photos.find((p) => p.room === "outside") ?? photos.find((p) => p.room !== "info") ?? photos[0]).url;
+  let best: { url: string; s: number } | null = null;
+  for (const p of photos) {
+    if (!p.labels || shared(p.labels)) continue;
+    const s = facadeScore(p.labels);
+    if (s >= FACADE_MIN && s > (best?.s ?? 0)) best = { url: p.url, s };
+  }
+  if (best) return best.url;
+  const first = (...rooms: HouseRoom[]) => photos.find((p) => rooms.includes(p.room) && !(p.labels && shared(p.labels)))?.url;
+  return first("outside") ?? first("living") ?? photos.find((p) => p.room !== "info" && p.room !== "pool")?.url ?? photos[0].url;
 }
 
 // ───────── Distâncias ─────────

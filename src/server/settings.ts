@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { settings } from "@/server/db/schema";
+import { SUGGESTED_RULES, type CancellationRules } from "@/lib/cancellation";
 
 export type PlatformSettings = {
   /** Taxa embutida no parcelado (ex.: 9,68%). */
@@ -79,4 +80,41 @@ export async function updateCompanyInfo(tx: Tx, info: CompanyInfo) {
     .insert(settings)
     .values({ key: "company", value: info as never })
     .onConflictDoUpdate({ target: settings.key, set: { value: info as never, updatedAt: new Date() } });
+}
+
+async function readKey<T>(tx: Tx, key: string): Promise<Partial<T> | null> {
+  const [row] = await tx.select().from(settings).where(eq(settings.key, key));
+  return row ? ((row.value ?? {}) as Partial<T>) : null;
+}
+
+export async function writeSetting(tx: Tx, key: string, value: unknown) {
+  await tx
+    .insert(settings)
+    .values({ key, value: value as never })
+    .onConflictDoUpdate({ target: settings.key, set: { value: value as never, updatedAt: new Date() } });
+}
+
+/** Política de cancelamento das casas (src/lib/cancellation.ts). */
+export async function getCancellationRules(tx: Tx): Promise<CancellationRules> {
+  const v = await readKey<CancellationRules>(tx, "cancellation");
+  const n = (x: unknown, def: number) => (Number.isFinite(Number(x ?? NaN)) ? Number(x) : def);
+  const d = SUGGESTED_RULES;
+  return {
+    published: v?.published === true,
+    fullDays: n(v?.fullDays, d.fullDays),
+    fullFeePct: n(v?.fullFeePct, d.fullFeePct),
+    partialDays: n(v?.partialDays, d.partialDays),
+    partialPct: n(v?.partialPct, d.partialPct),
+  };
+}
+
+/** Vídeo do topo feito com fotos das casas Luxury, usado enquanto o painel não tiver outro. */
+export const DEFAULT_HOME_VIDEO = { url: "/video/home.mp4", mobile: "/video/home-mobile.mp4" };
+
+/** Vídeo de fundo do topo da home (vazio = vídeo padrão). `mobile` = versão leve para o celular. */
+export type HomeVideo = { url: string; mobile: string };
+
+export async function getHomeVideo(tx: Tx): Promise<HomeVideo> {
+  const v = await readKey<HomeVideo>(tx, "homeVideo");
+  return { url: String(v?.url ?? ""), mobile: String(v?.mobile ?? "") };
 }

@@ -7,12 +7,13 @@ import type { ActionState } from "@/components/ui-client";
 import { db } from "@/server/db";
 import { requireSubrinhoUser } from "@/server/auth/session";
 import { createSubrinhoUser } from "@/server/admin/affiliates";
-import { getCompanyInfo, getSettings, updateCompanyInfo, updateSettings, type PlatformSettings } from "@/server/settings";
+import { getCancellationRules, getCompanyInfo, getHomeVideo, getSettings, updateCompanyInfo, updateSettings, writeSetting, type PlatformSettings } from "@/server/settings";
 import { changes, recordAudit } from "@/server/audit";
 import { deleteHoliday, setSubrinhoUserActive, upsertHoliday } from "@/server/subrinho/admin";
 import { d } from "@/server/pricing/money";
 import { date } from "@/lib/format";
-import { actionError, FormError, optInt, requiredDecimal, text, uuid } from "../../_lib/form";
+import type { CancellationRules } from "@/lib/cancellation";
+import { actionError, checkbox, FormError, optInt, requiredDecimal, text, uuid } from "../../_lib/form";
 import { isIsoDate } from "../../_lib/dates";
 import { PERMS, ROLE_LABEL, type SubrinhoRole } from "../../_lib/labels";
 
@@ -140,6 +141,56 @@ export async function updateCompanyAction(_prev: ActionState, fd: FormData): Pro
       await recordAudit(tx, { actor: { type: "SUBRINHO", id: user.id, name: user.name }, action: "settings.company", entity: "settings", summary: "Alterou os dados da empresa (páginas legais)", data: changes(before, info) });
     });
     return { ok: true, message: "Dados da empresa salvos. As páginas legais das lojas já mostram os novos dados." };
+  } catch (e) {
+    return actionError(e);
+  }
+}
+
+export async function updateCancellationAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const user = await requireSubrinhoUser(PERMS.settings);
+    const pct = (key: string, label: string) => {
+      const n = Number(requiredDecimal(fd, key, label));
+      if (!(n >= 0 && n <= 100)) throw new FormError(`${label} precisa ficar entre 0% e 100%`);
+      return n;
+    };
+    const rules: CancellationRules = {
+      published: checkbox(fd, "published"),
+      fullDays: int(fd, "fullDays", "Prazo do reembolso maior", 1, 365),
+      fullFeePct: pct("fullFeePct", "Taxa retida"),
+      partialDays: int(fd, "partialDays", "Prazo sem reembolso", 0, 365),
+      partialPct: pct("partialPct", "Reembolso entre os prazos"),
+    };
+    if (rules.partialDays > rules.fullDays) throw new FormError("O prazo sem reembolso não pode ser maior que o do reembolso maior");
+    const before = await getCancellationRules(db);
+    await db.transaction(async (tx) => {
+      await writeSetting(tx, "cancellation", rules);
+      await recordAudit(tx, { actor: { type: "SUBRINHO", id: user.id, name: user.name }, action: "settings.cancellation", entity: "settings", summary: "Alterou a política de cancelamento das casas", data: changes(before, rules) });
+    });
+    revalidatePath("/", "layout");
+    return { ok: true, message: rules.published ? "Política publicada no site. Vale para as próximas reservas." : "Política salva, ainda sem publicar." };
+  } catch (e) {
+    return actionError(e);
+  }
+}
+
+export async function updateHomeVideoAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  try {
+    const user = await requireSubrinhoUser(PERMS.settings);
+    const link = (key: string) => {
+      const v = text(fd, key).slice(0, 500);
+      if (v && !/^(https:\/\/[^\s]+|\/[\w./-]+)\.(mp4|webm)(\?\S*)?$/i.test(v)) throw new FormError("Use o endereço direto de um arquivo .mp4 ou .webm, começando com https://");
+      return v;
+    };
+    const video = { url: link("url"), mobile: link("mobile") };
+    if (video.mobile && !video.url) throw new FormError("Informe também o vídeo principal");
+    const before = await getHomeVideo(db);
+    await db.transaction(async (tx) => {
+      await writeSetting(tx, "homeVideo", video);
+      await recordAudit(tx, { actor: { type: "SUBRINHO", id: user.id, name: user.name }, action: "settings.home_video", entity: "settings", summary: video.url ? "Alterou o vídeo do topo da página inicial" : "Tirou o vídeo do topo da página inicial", data: changes(before, video) });
+    });
+    revalidatePath("/", "layout");
+    return { ok: true, message: video.url ? "Vídeo salvo. Ele já aparece na página inicial." : "Sem vídeo: a página inicial mostra a foto." };
   } catch (e) {
     return actionError(e);
   }

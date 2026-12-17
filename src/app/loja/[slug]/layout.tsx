@@ -4,6 +4,10 @@ import { VpoLogo, VpoPrintLines } from "@/components/brand";
 import { VPO } from "@/lib/vpo";
 import { cartBadgeCount, currentCartToken, getStore, storeBase, storeBrand, storePublicUrl, viewerFor } from "./_lib/store";
 import { themeStyle } from "@/lib/theme";
+import { db } from "@/server/db";
+import { favoriteRefs } from "@/server/favorites";
+import { FavoritesProvider } from "./_components/favorites";
+import { setFavoriteAction } from "./actions";
 import { StoreHeader } from "./_components/store-header";
 import { ScrollState } from "./_components/scroll-state";
 import { CookiePrefsButton, StoreTracking } from "./_components/tracking";
@@ -30,6 +34,7 @@ export default async function StoreLayout({ children, params }: { children: Reac
   const { slug } = await params;
   const store = await getStore(slug);
   const [viewer, count, token, cats] = await Promise.all([viewerFor(store), cartBadgeCount(store), currentCartToken(store), storeCategories()]);
+  const favs = viewer?.kind === "CUSTOMER" ? await favoriteRefs(db, viewer.customer.id) : [];
   const base = await storeBase(store);
   const brand = storeBrand(store, base);
   const tracking = !!(store.metaPixelId || store.ga4Id);
@@ -37,7 +42,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
   return (
     <div style={themeStyle(store)} className="flex min-h-screen flex-col bg-[#f6f4f1] font-sans text-ink">
       <StoreHeader store={store} base={base} viewer={viewer} cartCount={count} cartHref={token ? `${base}/carrinho/${token}` : `${base}/carrinho`} categories={cats.live} pixAvailable={paymentProvider().pixAvailable} />
-      <div className="flex-1">{children}</div>
+      <FavoritesProvider key={viewer?.kind === "CUSTOMER" ? viewer.customer.id : "visitante"} initial={favs} logged={viewer?.kind === "CUSTOMER"} base={base} action={setFavoriteAction.bind(null, slug)}>
+        <div className="flex-1">{children}</div>
+      </FavoritesProvider>
       <ScrollState />
       <footer className="relative isolate mt-28 overflow-hidden bg-ink text-white">
         <VpoPrintLines opacity={0.16} className="pointer-events-none absolute -right-32 top-1/2 -z-10 h-[150%] w-auto -translate-y-1/2" />
@@ -57,6 +64,16 @@ export default async function StoreLayout({ children, params }: { children: Reac
               <li>
                 <Link className="vpo-link hover:text-white" href={`${base}/casas`}>
                   Todas as casas
+                </Link>
+              </li>
+              <li>
+                <Link className="vpo-link hover:text-white" href={`${base}/luxury`}>
+                  Luxury
+                </Link>
+              </li>
+              <li>
+                <Link className="vpo-link hover:text-white" href={`${base}/faq`}>
+                  Perguntas frequentes
                 </Link>
               </li>
               <li>
@@ -90,6 +107,9 @@ export default async function StoreLayout({ children, params }: { children: Reac
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-white/10 px-6 py-6 text-[12px] text-white/45 sm:px-12">
           <p>{[store.legalName || store.name, store.document && `CNPJ ${store.document}`, store.cadastur && `Cadastur ${store.cadastur}`, store.address].filter(Boolean).join(" · ")}</p>
           <nav aria-label="Políticas" className="flex flex-wrap gap-x-5 gap-y-1">
+            <Link href={`${base}/faq`} className="hover:text-white">
+              FAQ
+            </Link>
             <Link href={`${base}/termos`} className="hover:text-white">
               Termos de uso
             </Link>

@@ -2,6 +2,7 @@ import type { Category } from "@/server/db/schema";
 import { cn } from "@/components/ui";
 import { CATEGORY_PHOTO, photo } from "@/lib/images";
 import { categoryIcon } from "./category";
+import { Photo } from "./photo";
 
 /** Foto do produto (ou foto padrão da categoria). Recorta para preencher o contêiner. */
 export function Cover({
@@ -9,6 +10,7 @@ export function Cover({
   location,
   category,
   imageUrl,
+  imageAlts,
   className,
   big,
   rounded = "rounded-3xl",
@@ -19,6 +21,7 @@ export function Cover({
   location?: string | null;
   category: Category;
   imageUrl?: string | null;
+  imageAlts?: string[];
   className?: string;
   big?: boolean;
   rounded?: string;
@@ -32,8 +35,7 @@ export function Cover({
   return (
     <div className={cn("relative overflow-hidden bg-surface-2", rounded, className)}>
       {src ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={title} loading={big ? "eager" : "lazy"} className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.04]" />
+        <Photo src={src} alts={imageAlts} alt={title} priority={big} sizes={big ? "100vw" : "(min-width: 640px) 320px, 100vw"} className="object-cover transition duration-700 group-hover:scale-[1.04]" />
       ) : (
         <div className="absolute inset-0 grid place-items-center text-muted" role="img" aria-label={`${title}, sem foto`}>
           <Icon className="h-10 w-10 opacity-40" />

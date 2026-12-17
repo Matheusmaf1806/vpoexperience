@@ -3,6 +3,9 @@
  * os dados da agência e da empresa da plataforma. São um ponto de partida sólido e em linguagem simples:
  * a agência e a VPO devem revisar com o jurídico antes de usar em produção (README).
  */
+import { cancellationTiers, type CancellationRules } from "./cancellation";
+import { houseRules } from "./house-rules";
+
 export type LegalStore = {
   name: string;
   legalName?: string | null;
@@ -20,10 +23,10 @@ export type LegalStore = {
 
 export type LegalCompany = { legalName: string; document: string; address: string; privacyEmail: string };
 
-export type LegalSection = { title: string; paragraphs: string[]; list?: string[] };
+export type LegalSection = { id?: string; title: string; paragraphs: string[]; list?: string[] };
 export type LegalDoc = { title: string; intro: string; sections: LegalSection[] };
 
-export const LEGAL_UPDATED_AT = "05/11/2026";
+export const LEGAL_UPDATED_AT = "17/12/2026";
 
 const agencyId = (s: LegalStore) =>
   [s.legalName && s.legalName !== s.name ? `${s.name} (${s.legalName})` : s.name, s.document ? `CNPJ ${s.document}` : null, s.cadastur ? `Cadastur ${s.cadastur}` : null]
@@ -50,14 +53,14 @@ export function termsOfUse(s: LegalStore, c: LegalCompany): LegalDoc {
       {
         title: "2. Os serviços",
         paragraphs: [
-          "Hospedagens, casas de temporada, ingressos, experiências, chips de internet e demais serviços são prestados por fornecedores parceiros (hotéis, administradoras, operadoras e parques). A agência faz a intermediação da compra, como prevê a Lei Geral do Turismo (Lei 11.771/2008).",
-          "Fotos, descrições, comodidades e regras de cada serviço vêm dos fornecedores. Sempre que possível, confira os detalhes antes de comprar e fale com a agência em caso de dúvida.",
+          "As casas de temporada são administradas por empresas parceiras em Orlando, que cuidam da limpeza, da manutenção e do acesso. Outros serviços, como ingressos, transfer e aluguel de carro, são prestados por parceiros e contratados à parte. A agência faz a intermediação da compra, como prevê a Lei Geral do Turismo (Lei 11.771/2008).",
+          "As fotos e as descrições são da própria casa reservada. Móveis e itens de decoração podem ser trocados ou passar por manutenção ao longo do ano. Em caso de dúvida sobre um detalhe importante para você, fale com a agência antes de reservar.",
         ],
       },
       {
         title: "3. Preços e pagamento",
         paragraphs: [
-          "Os preços são mostrados em reais (R$). Serviços cobrados pelos fornecedores em moeda estrangeira são convertidos pela cotação do dia, e o valor em reais fica fixo no momento do pagamento.",
+          "Os preços são mostrados em reais (R$). O preço da casa já inclui taxas e impostos. Valores cobrados em moeda estrangeira são convertidos pela cotação do dia, e o valor em reais fica fixo no momento do pagamento.",
           "Preço e disponibilidade só ficam garantidos quando o pagamento é confirmado. Até lá, podem mudar, e o sistema confere tudo de novo antes de cobrar.",
           "O pagamento pode ser feito no Pix ou no cartão (parcelado conforme as condições mostradas no checkout). A loja não guarda os dados completos do cartão: eles são processados pelo meio de pagamento.",
         ],
@@ -65,8 +68,8 @@ export function termsOfUse(s: LegalStore, c: LegalCompany): LegalDoc {
       {
         title: "4. Reserva e voucher",
         paragraphs: [
-          "Depois do pagamento, cada item é confirmado com o fornecedor. O voucher (ou o QR Code do eSIM) fica disponível na página do pedido e é enviado por e-mail assim que fica pronto.",
-          "Se, depois do pagamento, um fornecedor não puder confirmar a reserva, a agência oferece uma alternativa equivalente ou devolve o valor pago por aquele item.",
+          "Depois do pagamento, a reserva é confirmada e o voucher fica disponível na página do pedido. Ele também é enviado por e-mail assim que fica pronto, com o endereço e as instruções de acesso à casa.",
+          "Se, depois do pagamento, a casa não puder ser confirmada, a agência oferece uma casa equivalente ou devolve o valor pago.",
         ],
       },
       {
@@ -75,17 +78,38 @@ export function termsOfUse(s: LegalStore, c: LegalCompany): LegalDoc {
         list: [
           "informar os nomes dos viajantes exatamente como nos documentos;",
           "manter em dia passaporte, vistos, vacinas e autorizações de viagem de menores, conforme o destino;",
-          "respeitar horários de check-in, check-out, embarque e as regras de cada fornecedor;",
+          "respeitar os horários de check-in e check-out e as regras da casa e do condomínio;",
           "manter os dados de contato atualizados para receber os vouchers e avisos.",
         ],
       },
-      { title: "6. Cancelamento e alterações", paragraphs: ["As regras estão na Política de cancelamento e reembolso, e a regra de cada item aparece antes do pagamento."] },
+      { title: "6. Cancelamento e alterações", paragraphs: ["As regras estão na Política de cancelamento e reembolso, e a condição da sua reserva aparece antes do pagamento."] },
       {
-        title: "7. Conta na loja",
+        id: "regras",
+        title: "7. Regras da casa",
+        paragraphs: ["Valem para todas as pessoas da reserva, durante toda a estadia:"],
+        list: houseRules().map((r) => `${r.title}: ${r.full}`),
+      },
+      {
+        title: "8. Durante a estadia",
+        paragraphs: ["O que está incluído e o que é opcional:"],
+        list: [
+          "Limpeza: a casa é entregue limpa e vistoriada. Não há limpeza diária; uma limpeza extra no meio da estadia pode ser contratada à parte.",
+          "Kit inicial: a casa tem uma quantidade pequena de papel higiênico, papel-toalha, sacos de lixo, sabonete, shampoo e detergente, para o primeiro dia. Depois disso, as compras ficam por conta dos hóspedes.",
+          "Roupa de cama e banho: lençóis e toalhas de banho estão incluídos. Toalhas de rosto e toalhas para a piscina ou a praia não estão.",
+          "Piscina: a limpeza é semanal, feita por profissionais. Não há salva-vidas, e crianças precisam estar sempre acompanhadas de um adulto.",
+          "Aquecimento da piscina: é opcional e cobrado por dia, com mínimo de 2 dias seguidos e pedido com 48 horas de antecedência. A água leva até 24 horas para aquecer. Em dias muito frios o aquecedor perde eficiência, e nesse caso não há devolução do valor.",
+          "Churrasqueira: só pode ser usada onde o condomínio permite, e o aluguel é cobrado à parte. Depois do uso, ela precisa ser limpa.",
+          "Estacionamento: as vagas e as regras dependem da casa e do condomínio e são informadas antes da chegada. Trailers, ônibus, barcos e veículos comerciais não são permitidos. Veículo em local proibido pode ser guinchado, por conta do hóspede.",
+          "Encomendas: o correio americano (USPS) não entrega nas casas. Para compras pela internet, escolha lojas que enviam por UPS, FedEx ou DHL. A VPO e a administração da casa não se responsabilizam por encomendas extraviadas.",
+          "Danos: estragos causados durante a estadia e objetos que faltarem são cobrados de quem fez a reserva.",
+        ],
+      },
+      {
+        title: "9. Conta na loja",
         paragraphs: ["A conta é pessoal. Guarde a sua senha e avise a agência se notar algum acesso que não foi seu. Você pode criar uma nova senha a qualquer momento em “Esqueci minha senha”."],
       },
-      { title: "8. Atendimento", paragraphs: [`Fale com a ${s.name} por ${contactLine(s)}. Tenha em mãos o número do pedido.`] },
-      { title: "9. Lei aplicável", paragraphs: ["Estes termos seguem a legislação brasileira, incluindo o Código de Defesa do Consumidor (Lei 8.078/1990)."] },
+      { title: "10. Atendimento", paragraphs: [`Fale com a ${s.name} por ${contactLine(s)}. Tenha em mãos o número do pedido.`] },
+      { title: "11. Lei aplicável", paragraphs: ["Estes termos seguem a legislação brasileira, incluindo o Código de Defesa do Consumidor (Lei 8.078/1990)."] },
     ],
   };
 }
@@ -171,49 +195,58 @@ export function privacyPolicy(s: LegalStore, c: LegalCompany): LegalDoc {
   };
 }
 
-export function cancellationPolicy(s: LegalStore): LegalDoc {
+export function cancellationPolicy(s: LegalStore, rules?: CancellationRules | null): LegalDoc {
+  const tiers = cancellationTiers(rules);
   return {
     title: "Cancelamento e reembolso",
-    intro: "Cada serviço tem as regras do seu fornecedor. A regra de cada item (cancelamento grátis até uma data, ou não reembolsável) aparece antes do pagamento, no carrinho e no checkout, e vale para aquele item.",
+    intro: "Estas regras valem para as casas de temporada reservadas nesta loja. A condição da sua reserva também aparece antes do pagamento, no checkout, e fica registrada no voucher.",
     sections: [
       {
-        title: "1. Como pedir",
-        paragraphs: [`Fale com a ${s.name} por ${contactLine(s)}, com o número do pedido e o item que quer cancelar ou alterar. O pedido vale a partir do momento em que a agência recebe a sua mensagem.`],
+        title: "1. Como pedir o cancelamento",
+        paragraphs: [
+          `Fale com a ${s.name} por ${contactLine(s)}, com o número do pedido e o nome de quem fez a reserva. O pedido vale a partir do dia em que a agência recebe a sua mensagem, e você recebe a confirmação por escrito.`,
+        ],
       },
       {
-        title: "2. Desistência da compra",
+        title: "2. Prazos e valores devolvidos",
+        paragraphs: tiers.length
+          ? ["O valor devolvido depende de quantos dias faltam para o check-in:"]
+          : ["O valor devolvido segue a condição mostrada no checkout, antes do pagamento, e registrada no seu voucher. Se a sua reserva aparece como não reembolsável, não há devolução depois da confirmação, salvo nos casos previstos em lei."],
+        ...(tiers.length ? { list: tiers.map((t) => `${t.when}: ${t.what}.`) } : {}),
+      },
+      {
+        title: "3. Desistência da compra",
         paragraphs: [
           "Compras feitas pela internet têm direito de desistência em até 7 dias da compra (art. 49 do Código de Defesa do Consumidor). A agência atende esses pedidos conforme a legislação aplicável aos serviços turísticos e às regras informadas na compra.",
         ],
       },
       {
-        title: "3. Valores devolvidos",
-        paragraphs: ["O reembolso segue a política do item:"],
-        list: [
-          "dentro do prazo de cancelamento grátis: devolução integral do item;",
-          "fora do prazo ou tarifa não reembolsável: pode haver retenção parcial ou total, conforme a regra mostrada na compra;",
-          "não comparecimento (no-show): não há reembolso.",
-        ],
-      },
-      {
-        title: "4. Prazo e forma do reembolso",
+        title: "4. Não comparecimento e saída antecipada",
         paragraphs: [
-          "O reembolso é feito pelo mesmo meio de pagamento: no Pix, por transferência para a conta de quem pagou; no cartão, por estorno, que aparece em até duas faturas, conforme o banco emissor.",
+          "Se o grupo não chegar no dia do check-in e não avisar (no-show), a reserva é considerada utilizada e não há reembolso. Vai se atrasar? Avise a agência para manter a casa reservada.",
+          "Quem sai antes da data de check-out não recebe de volta as noites não usadas. Também não há reembolso por clima, mudança de voo ou problemas com documentos e vistos.",
         ],
       },
       {
-        title: "5. Alterações",
-        paragraphs: ["Mudança de datas, nomes ou quantidades depende das regras de cada fornecedor e pode gerar diferença de tarifa ou multa. A agência informa os valores antes de confirmar."],
+        title: "5. Alteração de datas",
+        paragraphs: [
+          "A mudança de datas depende da disponibilidade da casa e da antecedência do pedido. Se as novas datas tiverem outro preço, a diferença é informada antes da confirmação. Sem disponibilidade, o pedido segue as regras de cancelamento acima.",
+        ],
       },
       {
-        title: "6. Chip internacional (eSIM)",
-        paragraphs: ["Depois de instalado ou ativado no celular, o eSIM não pode ser cancelado. Antes da ativação, o cancelamento pode ser possível: fale com a agência."],
+        title: "6. Como e quando o dinheiro volta",
+        paragraphs: ["O reembolso é feito pelo mesmo meio de pagamento, depois da confirmação do cancelamento:"],
+        list: ["Pix: transferência para a conta de quem pagou;", "cartão de crédito: estorno na fatura, que pode aparecer em até duas faturas, conforme o banco emissor."],
       },
       {
-        title: "7. Cancelamento pelo fornecedor",
-        paragraphs: ["Se o fornecedor cancelar ou não puder prestar o serviço, a agência oferece uma alternativa equivalente ou devolve integralmente o valor do item."],
+        title: "7. Se a casa for cancelada por nós",
+        paragraphs: ["Se a casa ficar indisponível por um problema nosso ou da administração, a agência oferece outra casa equivalente, nas mesmas datas. Se você preferir não aceitar, o valor pago é devolvido por inteiro."],
       },
-      ...(s.policyNotes?.trim() ? [{ title: `8. Observações da ${s.name}`, paragraphs: s.policyNotes.trim().split(/\n{2,}/) }] : []),
+      {
+        title: "8. Serviços extras",
+        paragraphs: ["Aquecimento da piscina, churrasqueira, compras de mercado, transfer, ingressos e outros serviços contratados à parte têm regras próprias, informadas junto com o valor de cada um."],
+      },
+      ...(s.policyNotes?.trim() ? [{ title: `9. Observações da ${s.name}`, paragraphs: s.policyNotes.trim().split(/\n{2,}/) }] : []),
     ],
   };
 }

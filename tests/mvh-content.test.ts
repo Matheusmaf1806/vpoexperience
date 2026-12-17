@@ -167,9 +167,9 @@ describe("ambiente pela imagem (Vision)", () => {
     expect(roomFromVision({ bathroom: 70 }, "205collages")).toBe("bathroom");
   });
 
-  it("escolhe a capa: piscina ou fachada", () => {
+  it("escolhe a capa: a fachada, nunca a piscina se houver outra", () => {
     expect(pickCover([{ url: "a", room: "outside" }, { url: "b", room: "pool" }])).toBe("a");
-    expect(pickCover([{ url: "a", room: "living" }, { url: "b", room: "outside" }, { url: "c", room: "pool" }])).toBe("c");
+    expect(pickCover([{ url: "a", room: "living" }, { url: "b", room: "outside" }, { url: "c", room: "pool" }])).toBe("b");
     expect(pickCover([{ url: "a", room: "info" }, { url: "b", room: "living" }])).toBe("b");
     expect(pickCover([])).toBeNull();
   });

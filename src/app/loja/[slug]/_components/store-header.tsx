@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LogOut, ShieldCheck, User } from "lucide-react";
+import { Heart, LogOut, ShieldCheck, User } from "lucide-react";
 import { VpoLogo } from "@/components/brand";
 import type { StoreViewer } from "@/server/auth/session";
 import type { Store } from "../_lib/store";
@@ -60,6 +60,9 @@ export function StoreHeader({
               Todas as casas
             </Link>
           ))}
+          <Link href={`${base}/luxury`} className="vpo-link pb-0.5 text-[#f3d9b1] transition hover:text-white">
+            Luxury
+          </Link>
           <Link href={`${base}/#como-funciona`} className="vpo-link pb-0.5 transition hover:text-white">
             Como funciona
           </Link>
@@ -70,6 +73,11 @@ export function StoreHeader({
           )}
         </nav>
         <div className="flex items-center gap-2">
+          {viewer?.kind === "CUSTOMER" && (
+            <Link href={`${base}/minha-conta#favoritos`} className="grid h-11 w-11 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white" aria-label="Meus favoritos" title="Meus favoritos">
+              <Heart className="h-[18px] w-[18px]" />
+            </Link>
+          )}
           {viewer ? (
             <div className="flex items-center gap-1">
               <Link
@@ -93,6 +101,23 @@ export function StoreHeader({
           <CartDrawer slug={store.slug} base={base} count={cartCount} cartHref={cartHref} pixAvailable={pixAvailable} categories={categories.map((c) => ({ slug: c.slug, short: c.short }))} />
         </div>
       </div>
+      {/* celular: os atalhos que no computador ficam no topo */}
+      <nav aria-label="Atalhos" className="no-scrollbar flex gap-6 overflow-x-auto border-t border-white/10 px-4 py-2.5 text-[13px] text-white/70 sm:px-8 lg:hidden">
+        <Link href={`${base}/casas`} className="shrink-0">
+          Todas as casas
+        </Link>
+        <Link href={`${base}/luxury`} className="shrink-0 text-[#f3d9b1]">
+          Luxury
+        </Link>
+        <Link href={`${base}/faq`} className="shrink-0">
+          Dúvidas
+        </Link>
+        {whatsapp && (
+          <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noreferrer" className="shrink-0">
+            Fale com a VPO
+          </a>
+        )}
+      </nav>
     </header>
   );
 }

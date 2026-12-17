@@ -279,6 +279,31 @@ export const housePhotos = pgTable(
   (t) => [primaryKey({ columns: [t.supplierCode, t.productId] })],
 );
 
+/** Casas favoritas de cada cliente (Minha conta › Meus favoritos). */
+export const favorites = pgTable(
+  "favorites",
+  {
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    supplierCode: text("supplier_code").notNull(),
+    productId: text("product_id").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.customerId, t.supplierCode, t.productId] })],
+);
+
+/** Departamento Luxury: curadoria manual da VPO (Painel › Luxury). */
+export const luxuryHouses = pgTable(
+  "luxury_houses",
+  {
+    supplierCode: text("supplier_code").notNull(),
+    productId: text("product_id").notNull(),
+    createdAt: ts("created_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.supplierCode, t.productId] })],
+);
+
 /** Histórico de câmbio. A cotação vigente é a mais recente por moeda. */
 export const fxRates = pgTable(
   "fx_rates",
@@ -358,6 +383,8 @@ export const carts = pgTable(
     convertedAt: ts("converted_at"),
     /** Lembrete de carrinho abandonado já enviado (um por carrinho). */
     reminderSentAt: ts("reminder_sent_at"),
+    /** Serviços extras pedidos junto com a casa (chaves de src/lib/extras.ts): a VPO confirma o valor depois. */
+    extras: jsonb("extras").$type<string[]>().notNull().default([]),
   },
   (t) => [index("carts_affiliate_idx").on(t.affiliateId, t.createdAt)],
 );
@@ -547,6 +574,8 @@ export const orders = pgTable(
     travelers: jsonb("travelers").$type<PersonData[]>().notNull().default([]),
     /** Pedido especial do cliente ao hotel (ex.: chegada tarde) — enviado na reserva. */
     specialRequests: text("special_requests"),
+    /** Serviços extras pedidos (sem cobrança no pedido): a equipe fala com o cliente. */
+    extras: jsonb("extras").$type<string[]>().notNull().default([]),
 
     // Totais (BRL)
     totalCostBrl: money("total_cost_brl").notNull(),

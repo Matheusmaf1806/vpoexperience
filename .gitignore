@@ -12,3 +12,6 @@ npm-debug.log*
 /uploads
 /test-results
 scripts/vision/classify
+
+# textos e traduções pendentes das casas (npm run casas:textos)
+/.cache/

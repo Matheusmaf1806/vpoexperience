@@ -5,102 +5,141 @@
  * (a lista vem do servidor); enquanto isso a digital da VPO pulsa ao lado da contagem.
  */
 import { useRouter } from "next/navigation";
-import { useTransition, type ReactNode } from "react";
-import { ChevronDown, LayoutGrid, Map as MapIcon, Waves, X } from "lucide-react";
+import { useState, useTransition, type ReactNode } from "react";
+import { LayoutGrid, Map as MapIcon, Waves, X } from "lucide-react";
 import { VpoPrint } from "@/components/brand";
+import { filtersQuery, type HouseFilters as Filters } from "../_lib/houses";
+import { OptionList, PillMenu, type Opt } from "./option-menu";
+import { countOptions, HouseOptionsPanel, type HouseOptions } from "./house-options";
 
-type Opt = { value: string; label: string; count?: number };
-
-export type FilterState = { condominio: string; quartos: number; piscina: boolean; tipo: string; regiao: string; ordem: string; view: "grade" | "mapa" };
+const CLEAR: Partial<Filters> = { condominio: "", quartos: 0, banheiros: 0, hospedes: 0, piscina: false, jogos: false, spa: false, precoMin: 0, precoMax: 0, tipo: "", regiao: "", casa: "" };
 
 export function HouseFilters({
   base,
+  store,
   keep,
   state,
   communities,
   types,
   regions,
+  allTypes,
   total,
   note,
 }: {
   base: string;
+  /** Início da loja (a busca por número da casa vai sempre para a lista completa). */
+  store: string;
   /** Parâmetros que ficam (datas, hóspedes). */
   keep: Record<string, string>;
-  state: FilterState;
+  state: Filters;
   communities: Opt[];
   types: Opt[];
   regions: Opt[];
+  allTypes: string[];
   total: number;
   note?: ReactNode;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
 
-  const go = (patch: Partial<FilterState>) => {
-    const f = { ...state, ...patch };
-    const q = new URLSearchParams(keep);
-    if (f.condominio) q.set("condominio", f.condominio);
-    if (f.quartos) q.set("quartos_min", String(f.quartos));
-    if (f.piscina) q.set("piscina", "1");
-    if (f.tipo) q.set("tipo", f.tipo);
-    if (f.regiao) q.set("regiao", f.regiao);
-    if (f.ordem && f.ordem !== "relevancia") q.set("ordem", f.ordem);
-    if (f.view === "mapa") q.set("view", "mapa");
-    const qs = q.toString();
-    start(() => router.push(`${base}${qs ? `?${qs}` : ""}`, { scroll: false }));
+  const go = (patch: Partial<Filters>) => {
+    const q = new URLSearchParams({ ...keep, ...filtersQuery({ ...state, ...patch, pagina: 1 }) }).toString();
+    start(() => router.push(`${base}${q ? `?${q}` : ""}`, { scroll: false }));
   };
 
-  const active = !!(state.condominio || state.quartos || state.piscina || state.tipo || state.regiao);
+  const active = Object.keys(CLEAR).some((k) => state[k as keyof Filters]);
   const pill = (on: boolean) =>
     `inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium transition duration-300 ${on ? "bg-ink text-white" : "bg-white text-ink ring-1 ring-inset ring-black/[0.08] hover:ring-black/25"}`;
+  const menu = (label: string, key: "condominio" | "tipo" | "regiao", options: Opt[], empty: string) => (
+    <PillMenu label={state[key] || label} title={label} on={!!state[key]}>
+      {(close) => (
+        <OptionList
+          options={options}
+          value={state[key]}
+          empty={empty}
+          onPick={(v) => {
+            close();
+            go({ [key]: v });
+          }}
+        />
+      )}
+    </PillMenu>
+  );
+  const orders: Opt[] = [
+    { value: "preco", label: "Menor preço" },
+    { value: "preco-desc", label: "Maior preço" },
+    { value: "quartos", label: "Mais quartos" },
+  ];
+  // tipo, quartos e piscina já têm botão próprio na barra: aqui conta só o resto
+  const more = [state.banheiros, state.precoMin || state.precoMax, state.jogos, state.spa].filter(Boolean).length;
 
   return (
     <div className="sticky top-[var(--store-top,76px)] z-30 -mx-5 border-b border-black/[0.05] bg-[#f6f4f1]/85 px-5 py-3 backdrop-blur-xl sm:-mx-10 sm:px-10">
       <div className="flex items-center gap-3">
-      <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [mask-image:linear-gradient(90deg,#000_92%,transparent)]">
-
-        <Select label="Condomínio" value={state.condominio} options={communities} onChange={(v) => go({ condominio: v })} wide />
-
-        <div className="flex shrink-0 items-center rounded-full bg-white p-1 ring-1 ring-inset ring-black/[0.08]">
-          {[0, 3, 4, 5, 6, 8, 10].map((q) => (
-            <button
-              key={q}
-              type="button"
-              onClick={() => go({ quartos: q })}
-              className={`h-8 rounded-full px-3 text-[13px] font-medium transition duration-300 ${state.quartos === q ? "bg-ink text-white" : "text-ink/70 hover:text-ink"}`}
-              aria-pressed={state.quartos === q}
-            >
-              {q ? `${q}+` : "Quartos"}
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto [mask-image:linear-gradient(90deg,#000_92%,transparent)]">
+          {state.casa && (
+            <button type="button" onClick={() => go({ casa: "" })} className={pill(true)} aria-label={`Tirar a busca por ${state.casa}`}>
+              “{state.casa}” <X className="h-3.5 w-3.5" />
             </button>
-          ))}
-        </div>
+          )}
+          {menu("Condomínio", "condominio", communities, "Todos os condomínios")}
 
-        <button type="button" onClick={() => go({ piscina: !state.piscina })} className={pill(state.piscina)} aria-pressed={state.piscina}>
-          <Waves className="h-4 w-4" /> Piscina privativa
-        </button>
+          <div className="flex shrink-0 items-center rounded-full bg-white p-1 ring-1 ring-inset ring-black/[0.08]">
+            {[...new Set([0, 3, 4, 5, 6, 8, 10, state.quartos])].sort((a, b) => a - b).map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => go({ quartos: q })}
+                className={`h-8 rounded-full px-3 text-[13px] font-medium transition duration-300 ${state.quartos === q ? "bg-ink text-white" : "text-ink/70 hover:text-ink"}`}
+                aria-pressed={state.quartos === q}
+              >
+                {q ? `${q}+` : "Quartos"}
+              </button>
+            ))}
+          </div>
 
-        {types.length > 1 && <Select label="Tipo" value={state.tipo} options={types} onChange={(v) => go({ tipo: v })} />}
-        {regions.length > 1 && <Select label="Região" value={state.regiao} options={regions} onChange={(v) => go({ regiao: v })} />}
-
-        <Select
-          label="Ordenar"
-          value={state.ordem === "relevancia" ? "" : state.ordem}
-          options={[
-            { value: "preco", label: "Menor preço" },
-            { value: "preco-desc", label: "Maior preço" },
-            { value: "quartos", label: "Mais quartos" },
-          ]}
-          onChange={(v) => go({ ordem: v || "relevancia" })}
-          emptyLabel="Recomendadas"
-        />
-
-        {active && (
-          <button type="button" onClick={() => go({ condominio: "", quartos: 0, piscina: false, tipo: "", regiao: "" })} className="inline-flex h-10 shrink-0 items-center gap-1 px-2 text-[13px] font-medium text-muted transition hover:text-ink">
-            <X className="h-3.5 w-3.5" /> Limpar
+          <button type="button" onClick={() => go({ piscina: !state.piscina })} className={pill(state.piscina)} aria-pressed={state.piscina}>
+            <Waves className="h-4 w-4" /> Piscina privativa
           </button>
-        )}
 
-      </div>
+          <PillMenu label={more ? `Mais filtros (${more})` : "Mais filtros"} title="Filtros" on={more > 0}>
+            {(close) => (
+              <Draft
+                state={state}
+                types={allTypes}
+                base={store}
+                keep={keep}
+                onApply={(o) => {
+                  close();
+                  go(o);
+                }}
+              />
+            )}
+          </PillMenu>
+
+          {(types.length > 1 || state.tipo) && menu("Tipo", "tipo", types, "Todos os tipos")}
+          {(regions.length > 1 || state.regiao) && menu("Região", "regiao", regions, "Todas as regiões")}
+
+          <PillMenu label={orders.find((o) => o.value === state.ordem)?.label ?? "Recomendadas"} title="Ordenar" on={state.ordem !== "relevancia"}>
+            {(close) => (
+              <OptionList
+                options={orders}
+                value={state.ordem === "relevancia" ? "" : state.ordem}
+                empty="Recomendadas"
+                onPick={(v) => {
+                  close();
+                  go({ ordem: (v || "relevancia") as Filters["ordem"] });
+                }}
+              />
+            )}
+          </PillMenu>
+
+          {active && (
+            <button type="button" onClick={() => go(CLEAR)} className="inline-flex h-10 shrink-0 items-center gap-1 px-2 pr-8 text-[13px] font-medium text-muted transition hover:text-ink">
+              <X className="h-3.5 w-3.5" /> Limpar
+            </button>
+          )}
+        </div>
         <div className="flex shrink-0 items-center gap-3">
           <span className="hidden items-center gap-2 text-[13px] text-muted tabular lg:inline-flex">
             {pending && <VpoPrint animate="pulse" className="h-5 w-auto" />}
@@ -122,25 +161,9 @@ export function HouseFilters({
   );
 }
 
-function Select({ label, value, options, onChange, wide, emptyLabel }: { label: string; value: string; options: Opt[]; onChange: (v: string) => void; wide?: boolean; emptyLabel?: string }) {
-  const on = !!value;
-  return (
-    <label className={`relative inline-flex h-10 shrink-0 items-center rounded-full transition duration-300 ${on ? "bg-ink text-white" : "bg-white text-ink ring-1 ring-inset ring-black/[0.08] hover:ring-black/25"}`}>
-      <span className="sr-only">{label}</span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={`h-10 cursor-pointer appearance-none rounded-full bg-transparent pl-4 pr-9 text-[13px] font-medium outline-none [&_option]:text-ink ${wide ? "max-w-[220px]" : "max-w-[170px]"}`}
-      >
-        <option value="">{emptyLabel ?? label}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-            {o.count !== undefined ? ` (${o.count})` : ""}
-          </option>
-        ))}
-      </select>
-      <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4 opacity-60" />
-    </label>
-  );
+/** Painel completo de opções: a lista só muda quando a pessoa termina de escolher. */
+function Draft({ state, types, base, keep, onApply }: { state: HouseOptions; types: string[]; base: string; keep: Record<string, string>; onApply: (o: HouseOptions) => void }) {
+  const [o, setO] = useState<HouseOptions>({ quartos: state.quartos, banheiros: state.banheiros, tipo: state.tipo, precoMin: state.precoMin, precoMax: state.precoMax, piscina: state.piscina, jogos: state.jogos, spa: state.spa });
+  const n = countOptions(o);
+  return <HouseOptionsPanel value={o} types={types} base={base} dates={() => keep} onChange={setO} onDone={() => onApply(o)} doneLabel={n ? `Aplicar (${n})` : "Aplicar"} />;
 }

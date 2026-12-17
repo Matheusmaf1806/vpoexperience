@@ -15,6 +15,7 @@ import { autoIssueOrder, refreshItemBooking } from "@/server/bookings/service";
 import { Alert, Badge, Button, Card, CardBody, CardHeader, statusTone } from "@/components/ui";
 import { CopyButton } from "@/components/ui-client";
 import { brl, date, dateTime, ORDER_STATUS_LABEL, orderNumber, paxSummary } from "@/lib/format";
+import { extraLabels } from "@/lib/extras";
 import { formatDocument } from "@/lib/br";
 import { getStore, storeBase, viewerFor } from "../../_lib/store";
 import { AutoRefresh } from "../../_components/auto-refresh";
@@ -182,6 +183,21 @@ export default async function OrderPage({ params, searchParams }: { params: Prom
                 </div>
               </div>
             )}
+          </CardBody>
+        </Card>
+      )}
+
+      {order.extras.length > 0 && (
+        <Card>
+          <CardHeader title="Serviços que você pediu" subtitle="A VPO vai falar com você para confirmar disponibilidade e valor" />
+          <CardBody>
+            <ul className="flex flex-wrap gap-2">
+              {extraLabels(order.extras).map((l) => (
+                <li key={l} className="rounded-full bg-surface px-4 py-2 text-[14px] font-medium">
+                  {l}
+                </li>
+              ))}
+            </ul>
           </CardBody>
         </Card>
       )}

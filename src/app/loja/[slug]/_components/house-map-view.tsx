@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { Photo } from "./photo";
 import { HouseMap, type MapPoint } from "./house-map";
 import { LANDMARKS } from "@/lib/landmarks";
 
@@ -80,7 +80,7 @@ export function HouseMapView({ points, cards }: { points: MapPoint[]; cards: Rec
                 href={p.href ?? "#"}
                 className={`flex w-[82%] shrink-0 snap-center overflow-hidden rounded-2xl bg-white shadow-xl ring-2 transition ${hover === id ? "ring-accent" : "ring-transparent"}`}
               >
-                <span className="relative h-24 w-28 shrink-0 bg-ink">{p.image && <Image src={p.image} alt="" fill sizes="112px" quality={60} className="object-cover" />}</span>
+                <span className="relative h-24 w-28 shrink-0 bg-ink"><Photo src={p.image} alts={p.imageAlts} sizes="112px" quality={60} className="object-cover" /></span>
                 <span className="min-w-0 p-3">
                   <span className="line-clamp-2 block text-[14px] font-medium leading-snug text-ink">{p.title}</span>
                   {p.sub && <span className="mt-1 block truncate text-[12px] text-muted">{p.sub}</span>}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   Activity,
   ArrowLeftRight,
+  Gem,
   History,
   LayoutDashboard,
   LogOut,
@@ -30,6 +31,7 @@ export const metadata: Metadata = {
 const NAV: NavItem[] = [
   { href: "/painel", label: "Visão geral", icon: <LayoutDashboard />, exact: true },
   { href: "/painel/pedidos", label: "Pedidos", icon: <ShoppingBag /> },
+  { href: "/painel/luxury", label: "Luxury", icon: <Gem /> },
   { href: "/painel/margens", label: "Margens", icon: <Percent /> },
   { href: "/painel/cupons", label: "Cupons", icon: <TicketPercent /> },
   { href: "/painel/cambio", label: "Câmbio", icon: <ArrowLeftRight /> },

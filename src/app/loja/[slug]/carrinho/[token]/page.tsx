@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { Marked } from "../../_components/journal";
 import { Share2, ShoppingCart } from "lucide-react";
 import { db } from "@/server/db";
+import { cartPhotos } from "@/server/catalog";
 import { loadCartView } from "@/server/cart/service";
 import { getSettings } from "@/server/settings";
 import { Alert, Button, ButtonLink, buttonClass, EmptyState } from "@/components/ui";
@@ -36,7 +37,7 @@ export default async function CartPage({ params, searchParams }: { params: Promi
   if (!view) notFound();
   const adminMode = viewer?.kind === "AFFILIATE" && viewer.adminMode;
   const reveal = await storeInsight(store.id);
-  const items = toItemVMs(view, { adminMode, reveal });
+  const items = toItemVMs(view, { adminMode, reveal, photos: await cartPhotos(db) });
   const t = totalsVM(view, reveal);
   const open = view.cart.status === "OPEN";
   const shareUrl = await storeUrl(store, `/carrinho/${token}`);
@@ -62,7 +63,7 @@ export default async function CartPage({ params, searchParams }: { params: Promi
       </div>
 
       <div className="mt-8 space-y-3">
-        {sp.adicionado && open && <Alert tone="success">Item adicionado com o preço confirmado pelo fornecedor.</Alert>}
+        {sp.adicionado && open && <Alert tone="success">Item adicionado com preço e disponibilidade confirmados.</Alert>}
         {view.removedNotices.length > 0 && (
           <Alert tone="warning" title="Removemos itens cuja data já passou">
             <ul className="mt-1 list-disc pl-5">

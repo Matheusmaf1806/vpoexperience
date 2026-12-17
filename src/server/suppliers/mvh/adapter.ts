@@ -65,6 +65,9 @@ import {
 } from "../houses/common";
 import { MvhApiError, MvhClient, mvhConfig, type MvhConfig, type Transport } from "./client";
 import { cleanCaption, parseDescription, placeOf, poisNear, roomOf, titlePt, typeLabel, unitCode } from "./content";
+import { houseFacts } from "./facts";
+import { localFees } from "./local-fees";
+import { translateDescription } from "./translate";
 import type { HouseContent } from "../types";
 
 export const MVH_CODE = "MASTER_VACATION_HOME";
@@ -86,7 +89,7 @@ const ENOUGH_FOR_PAGE = 24;
 const SEARCH_PAGE = 200;
 const MAX_SEARCH_PAGES = 5;
 /** Quanto tempo esperar a Master terminar as cotações pendentes. */
-const SEARCH_WAIT_MS = 25_000;
+const SEARCH_WAIT_MS = 10_000;
 const QUOTE_WAIT_MS = 25_000;
 const BOOKING_WAIT_MS = 30_000;
 
@@ -562,13 +565,15 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
         place: placeOf(u.city, coordsOf(u)),
         coordinates: coordsOf(u),
         code: unitCode(u.headline),
+        street: u.name?.trim() || null,
+        ...houseFacts(idOf(u), u.headline),
       },
     };
   }
 
   /** Conteúdo completo da casa em português (descrição, fotos por ambiente, regras de preço, distâncias). */
   function contentOf(u: MvhUnitDetail, q: MvhPrice | null): HouseContent {
-    const parsed = parseDescription(u.description, { pool: pool(u) });
+    const { original, ...parsed } = parseDescription(u.description, { pool: pool(u) });
     const p = u.pricing;
     const photos = [...(u.photos ?? [])]
       .filter((ph) => ph?.url?.trim())
@@ -596,6 +601,7 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
     }
     return {
       ...parsed,
+      text: translateDescription(original),
       photos,
       pois: poisNear(coordsOf(u)),
       coordinates: coordsOf(u),
@@ -626,8 +632,9 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
     }
     const p = u?.pricing;
     if (p && pool(u!) && truthy(p.pool_heatable) && !truthy(p.pool_heat_included) && dec(p.pool_heat_daily_price).gt(0))
-      notes.push(`Aquecimento da piscina não incluído: opcional, ${usd(p.pool_heat_daily_price)} por dia, contratado à parte com a administradora.`);
-    if (p && truthy(p.charge_security_deposit) && dec(p.security_deposit_amount).gt(0)) notes.push(`Caução de ${usd(p.security_deposit_amount)} exigida pela administradora.`);
+      notes.push(`Aquecimento da piscina não incluído: opcional, ${usd(p.pool_heat_daily_price)} por dia, contratado à parte.`);
+    if (p && truthy(p.charge_security_deposit) && dec(p.security_deposit_amount).gt(0)) notes.push(`Caução de ${usd(p.security_deposit_amount)} cobrada na reserva da casa, devolvida depois da estadia.`);
+    notes.push(...localFees(u?.description));
     return notes;
   }
 
@@ -689,7 +696,22 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
     };
   }
 
-  const pending = new Map<string, number>();
+  const pending = new Map<string, ProductSummary[]>();
+  const searchKey = (params: SearchParams) => {
+    const stay = validateStay(params.checkIn, params.checkOut);
+    return `${stay.checkIn}:${stay.checkOut}:${params.destination ?? ""}:${houseGuests(normalizeHousePax(params.pax))}`;
+  };
+
+  /** Casa com a diária de referência da Master ("a partir de"); sem ela, só mostra preço com datas. */
+  function reference(u: MvhUnit, extra: { pricing?: boolean } = {}): ProductSummary {
+    const rate = dec(u.display_nightly_rate);
+    const s = summaryOf(u, null, 1);
+    return {
+      ...s,
+      lines: rate.gt(0) ? [{ type: "NIGHT", label: "Diária de referência", unitCost: rate.toFixed(2), quantity: 1 }] : [],
+      house: { ...s.house!, fromNightly: true, ...(rate.gt(0) ? {} : { noPrice: true }), ...extra },
+    };
+  }
 
   const adapter: SupplierAdapter & { client: MvhClient; sandbox: boolean; units: () => Promise<MvhUnit[]>; unitDetail: (id: string) => Promise<MvhUnitDetail | null> } = {
     code: MVH_CODE,
@@ -706,21 +728,15 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
     units: allUnits,
     unitDetail: unit,
 
-    /** Quantas casas livres ainda estão sem preço nesta busca (a Master cota em segundo plano). */
-    pendingQuotes(params: SearchParams): number {
-      const stay = validateStay(params.checkIn, params.checkOut);
-      return pending.get(`${stay.checkIn}:${stay.checkOut}:${params.destination ?? ""}:${houseGuests(normalizeHousePax(params.pax))}`) ?? 0;
+    /** Casas livres que ainda estão sem preço nesta busca (a Master cota em segundo plano). */
+    pendingHouses(params: SearchParams): ProductSummary[] {
+      return pending.get(searchKey(params)) ?? [];
     },
 
     /** Vitrine sem datas: todas as casas ativas com a diária de referência da Master ("a partir de"). */
     async showcase(): Promise<ProductSummary[]> {
       const units = await allUnits();
-      return units.flatMap((u) => {
-        const rate = dec(u.display_nightly_rate);
-        if (rate.lte(0) || (u.currency_code && u.currency_code !== "USD")) return [];
-        const s = summaryOf(u, null, 1);
-        return [{ ...s, lines: [{ type: "NIGHT", label: "Diária de referência", unitCost: rate.toFixed(2), quantity: 1 }], house: { ...s.house!, fromNightly: true } }];
-      });
+      return units.filter((u) => !u.currency_code || u.currency_code === "USD").map((u) => reference(u));
     },
 
     /** Calendário de uma casa: dias livres/ocupados e estadia mínima de cada dia. */
@@ -737,8 +753,8 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
     async search(params: SearchParams): Promise<ProductSummary[]> {
       const stay = validateStay(params.checkIn, params.checkOut);
       const guests = houseGuests(normalizeHousePax(params.pax));
-      const [regionNames, cat, table0] = await Promise.all([regions(), catalog(), loadTable(tableKey(stay.checkIn, stay.checkOut))]);
-      // páginas até ter casas sem cotação suficientes para esta busca (as já cotadas vêm da tabela)
+      const [regionNames, cat] = await Promise.all([regions(), catalog()]);
+      // todas as casas livres no período (a contagem da loja precisa ser a real); o preço vem aos poucos
       const seen = new Set<string>();
       const candidates: MvhUnit[] = [];
       for (let page = 0, offset = 0; page < MAX_SEARCH_PAGES; page++) {
@@ -754,12 +770,19 @@ export function createMvhAdapter(cfg: MvhConfig, opts: MvhOptions = {}) {
         }
         offset += rs.units.length;
         if (!rs.units.length || offset >= rs.total) break;
-        if (candidates.filter((u) => !table0[idOf(u)]).length >= MAX_PRICED_PER_SEARCH) break;
       }
+      const pendingKey = searchKey(params);
+      if (pending.size > 40) pending.clear();
+      pending.set(pendingKey, []);
       if (!candidates.length) return [];
+      // as que o cliente está vendo (filtros) são cotadas primeiro
+      if (params.priorityIds?.length) {
+        const first = new Set(params.priorityIds);
+        candidates.sort((a, b) => Number(first.has(idOf(b))) - Number(first.has(idOf(a))));
+      }
       const table = await priceMany(candidates.map(idOf), stay.checkIn, stay.checkOut);
       // casas livres que a Master ainda está cotando (a página se atualiza e elas aparecem)
-      pending.set(`${stay.checkIn}:${stay.checkOut}:${params.destination ?? ""}:${guests}`, candidates.filter((u) => !table[idOf(u)]).length);
+      pending.set(pendingKey, candidates.filter((u) => !table[idOf(u)]).map((u) => reference(u, { pricing: true })));
       return candidates.flatMap((u) => {
         const q = table[idOf(u)]?.q;
         return q ? [summaryOf(u, q, stay.nights)] : [];

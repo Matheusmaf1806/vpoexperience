@@ -8,7 +8,11 @@ import { Badge, buttonClass, Card, CardBody, CardHeader, EmptyState, Field, Inpu
 import { ActionForm, Modal, SubmitButton } from "@/components/ui-client";
 import { deleteAccountAction } from "../actions";
 import { brl, dateTime, ORDER_STATUS_LABEL, orderNumber } from "@/lib/format";
-import { getStore, storeBase, viewerFor } from "../_lib/store";
+import { getStore, getStorePricing, storeBase, viewerFor } from "../_lib/store";
+import { favoriteRefs } from "@/server/favorites";
+import { houseShowcase } from "@/server/catalog";
+import { productRef } from "@/server/suppliers/refs";
+import { HouseCard } from "../_components/house-card";
 
 export const metadata = { title: "Minha conta" };
 
@@ -24,13 +28,35 @@ export default async function AccountPage({ params }: { params: Promise<{ slug: 
     .from(orders)
     .where(and(eq(orders.customerId, viewer.customer.id), eq(orders.affiliateId, store.id)))
     .orderBy(desc(orders.createdAt));
+  const refs = await favoriteRefs(db, viewer.customer.id);
+  const showcase = refs.length ? await houseShowcase(db, await getStorePricing(store.id)).catch(() => []) : [];
+  const byRef = new Map(showcase.map((p) => [productRef(p.supplierCode, p.productId), p]));
+  const favs = refs.map((r) => byRef.get(r)).filter((p) => !!p);
   return (
     <main className="mx-auto max-w-[1100px] px-4 py-10 sm:px-8">
       <h1 data-enter className="display text-[clamp(3rem,7vw,6rem)] text-ink">
         <Marked text={`Olá, ${viewer.customer.name.split(" ")[0]}.`} mark={`${viewer.customer.name.split(" ")[0]}.`} />
       </h1>
       <p className="mt-3 text-[15px] text-muted">{viewer.customer.email}</p>
-      <Card className="mt-10">
+      <section id="favoritos" className="mt-12 scroll-mt-32">
+        <h2 className="text-[1.75rem] font-light tracking-[-0.035em] text-ink">Meus favoritos</h2>
+        {favs.length === 0 ? (
+          <p className="mt-3 text-[15px] text-muted">
+            Toque no coração de uma casa para guardá-la aqui.{" "}
+            <Link href={`${sb}/casas`} className="vpo-link font-medium text-ink">
+              Ver as casas
+            </Link>
+          </p>
+        ) : (
+          <div className="mt-6 grid gap-x-5 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+            {favs.map((p) => (
+              <HouseCard key={productRef(p.supplierCode, p.productId)} p={p} href={`${sb}/casas/${productRef(p.supplierCode, p.productId)}`} sizes="(min-width: 1024px) 340px, (min-width: 640px) 48vw, 100vw" />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <Card className="mt-14">
         <CardHeader title="Meus pedidos" />
         {list.length === 0 ? (
           <EmptyState title="Você ainda não tem pedidos" />

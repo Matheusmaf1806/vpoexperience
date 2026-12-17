@@ -6,14 +6,15 @@ import { houseShowcase } from "@/server/catalog";
 import { VpoPrint } from "@/components/brand";
 import { CountUp } from "@/components/count-up";
 import { noEmDash } from "@/lib/text";
-import { getSettings } from "@/server/settings";
+import { DEFAULT_HOME_VIDEO, getHomeVideo, getSettings } from "@/server/settings";
 import { paymentProvider } from "@/server/payments/provider";
 import { getStore, getStorePricing, storeBase, storeBrand } from "./_lib/store";
 import { storeInsight } from "./_lib/insight";
-import { LodgingSearch } from "./_components/search-forms";
+import { HouseSearch } from "./_components/house-search";
+import { HeroVideo } from "./_components/hero-video";
 import { parseSearch } from "./_components/search-params";
 import { Photo } from "./_components/photo";
-import { applyHouseFilters, communitiesOf, parseHouseFilters } from "./_lib/houses";
+import { applyHouseFilters, communitiesOf, countBy, parseHouseFilters } from "./_lib/houses";
 import { brl } from "@/lib/format";
 import { HouseCard } from "./_components/house-card";
 
@@ -61,7 +62,7 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
   const reveal = await storeInsight(store.id);
   const brand = storeBrand(store);
   const { d: d0, minDate } = parseSearch({});
-  const d = { ...d0, destino: "", checkin: undefined, checkout: undefined };
+  const d = d0;
   void reveal;
   // vitrine sem datas: todas as casas com a diária de referência (cadastro em cache, sem cotar)
   const all = await houseShowcase(db, ctx).catch(() => []);
@@ -79,7 +80,9 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
     { label: "7 a 9 quartos", sub: "família grande", min: 7, max: 9 },
     { label: "10 quartos ou mais", sub: "a turma toda", min: 10, max: 99 },
   ].map((b) => ({ ...b, count: all.filter((p) => (p.house?.bedrooms ?? 0) >= b.min && (p.house?.bedrooms ?? 0) <= b.max).length }));
-  const settings = await getSettings(db);
+  const [settings, ownVideo] = await Promise.all([getSettings(db), getHomeVideo(db)]);
+  const video = ownVideo.url ? ownVideo : DEFAULT_HOME_VIDEO;
+  const luxury = ranked.filter((p) => p.luxury).slice(0, 3);
   const pix = paymentProvider().pixAvailable;
   const subtitle = noEmDash(store.heroSubtitle?.trim()) || SUBTITLE;
 
@@ -87,7 +90,8 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
     <main>
       {/* ───────── Topo: foto + digital que se desenha + busca ───────── */}
       <section className="relative isolate overflow-hidden bg-ink text-white">
-        <Photo src={heroPhoto} priority quality={85} sizes="100vw" className="vpo-zoom -z-20 object-cover opacity-50" />
+        <Photo src={heroPhoto} alts={featured[0]?.imageAlts} priority quality={85} sizes="100vw" className="vpo-zoom -z-20 object-cover opacity-50" />
+        <HeroVideo url={video.url} mobile={video.mobile} className="-z-20" />
         <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(100deg,#0b0b0c_18%,rgba(11,11,12,0.78)_48%,rgba(11,11,12,0.35)_100%)]" />
         <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-ink to-transparent" />
 
@@ -113,8 +117,15 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
           <p data-enter style={{ "--d": "650ms" } as React.CSSProperties} className="mt-8 max-w-xl text-[17px] leading-relaxed text-white/70 sm:text-[19px]">
             {subtitle}
           </p>
-          <div data-enter style={{ "--d": "800ms" } as React.CSSProperties} className="mt-12 max-w-[1100px]">
-            <LodgingSearch action={`${base}/casas`} d={d} destinations={[]} minDate={minDate} houses />
+          <div data-enter style={{ "--d": "800ms" } as React.CSSProperties} className="mt-12 max-w-[1240px]">
+            <HouseSearch
+              action={`${base}/casas`}
+              base={base}
+              minDate={minDate}
+              communities={communitiesOf(all).map((c) => ({ name: c.name, place: c.place ?? "" })).sort((a, b) => a.name.localeCompare(b.name))}
+              types={[...countBy(all, (p) => p.house?.type ?? "Casa")].sort((a, b) => b[1] - a[1]).map(([v]) => v)}
+              value={{ ...parseHouseFilters({}), adultos: d.adultos, criancas: d.criancas }}
+            />
           </div>
           <dl data-enter style={{ "--d": "950ms" } as React.CSSProperties} className="mt-12 grid max-w-3xl grid-cols-3 gap-6 border-t border-white/10 pt-8">
             {[
@@ -166,6 +177,38 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
         </section>
       )}
 
+      {/* ───────── Luxury ───────── */}
+      {luxury.length > 0 && (
+        <section className="mt-32 bg-ink py-24 text-white sm:mt-40 sm:py-32">
+          <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
+            <div className="mb-12 flex flex-wrap items-end justify-between gap-6" data-rise>
+              <div>
+                <p className="text-[12px] font-medium uppercase tracking-[0.28em] text-[#f3d9b1]">Luxury</p>
+                <h2 className="mt-4 max-w-2xl text-[clamp(2.2rem,4.6vw,4rem)] font-light leading-[0.98] tracking-[-0.045em]">Para quando a casa também é o destino.</h2>
+              </div>
+              <Link href={`${base}/luxury`} className="inline-flex h-12 items-center rounded-full bg-white px-6 text-[14px] font-medium text-ink transition hover:bg-white/90">
+                Ver a seleção Luxury →
+              </Link>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-3">
+              {luxury.map((p) => (
+                <Link key={productRef(p.supplierCode, p.productId)} href={`${base}/casas/${productRef(p.supplierCode, p.productId)}`} data-rise className="group relative block aspect-[3/4] overflow-hidden rounded-[1.75rem] bg-white/5">
+                  <Photo src={p.imageUrl} alts={p.imageAlts} sizes="(min-width: 640px) 33vw, 100vw" className="object-cover transition duration-[1.6s] group-hover:scale-[1.06]" />
+                  <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
+                  <div className="absolute inset-x-6 bottom-6">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#f3d9b1]">{p.house?.community}</p>
+                    <p className="mt-2 text-[clamp(1.3rem,1.9vw,1.8rem)] font-light leading-[1.1] tracking-[-0.03em]">{p.title}</p>
+                    <p className="mt-2 text-[13px] text-white/65">
+                      {p.house?.bedrooms} quartos, até {p.house?.maxGuests} hóspedes
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* ───────── Por condomínio ───────── */}
       {comms.length > 0 && (
         <section className="mx-auto mt-32 max-w-[1440px] px-5 sm:mt-40 sm:px-10">
@@ -181,7 +224,7 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
                 data-rise
                 className={`group relative isolate overflow-hidden rounded-[1.75rem] bg-ink text-white ${i === 0 ? "col-span-2 row-span-2" : i === 3 ? "lg:col-span-2" : ""}`}
               >
-                <Photo src={c.cover!} sizes={i === 0 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"} className="-z-10 object-cover transition duration-[1.6s] ease-[cubic-bezier(0.2,0.7,0.2,1)] group-hover:scale-[1.08]" />
+                <Photo src={c.cover!} alts={c.covers} sizes={i === 0 ? "(min-width: 1024px) 50vw, 100vw" : "(min-width: 1024px) 25vw, 50vw"} className="-z-10 object-cover transition duration-[1.6s] ease-[cubic-bezier(0.2,0.7,0.2,1)] group-hover:scale-[1.08]" />
                 <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-t from-black/80 via-black/20 to-black/0 transition duration-500 group-hover:from-black/90" />
                 <div className="absolute inset-x-5 bottom-5">
                   <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-white/60">
@@ -236,8 +279,8 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
         </p>
         <ol className="mt-12 grid gap-px overflow-hidden rounded-[2rem] bg-line sm:grid-cols-3">
           {[
-            { t: "Escolha a casa", x: "Busque pelas datas e pelo tamanho do grupo. O preço aparece em reais, com limpeza e impostos inclusos." },
-            { t: "Reserve e pague", x: `Confirmamos a disponibilidade com a administradora na hora. Em até ${settings.maxInstallments}x no cartão${pix ? " ou no Pix" : ""}.` },
+            { t: "Escolha a casa", x: "Busque pelas datas e pelo tamanho do grupo. O preço aparece em reais, com tudo incluído." },
+            { t: "Reserve e pague", x: `Confirmamos a disponibilidade na hora. Em até ${settings.maxInstallments}x no cartão${pix ? " ou no Pix" : ""}.` },
             { t: "Chegue e aproveite", x: "A confirmação fica na sua conta, e a equipe VPO acompanha a sua estadia em Orlando." },
           ].map((s, i) => (
             <li key={s.t} className="group relative bg-[#f6f4f1] p-8 transition duration-500 hover:bg-white sm:p-10" data-rise>

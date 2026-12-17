@@ -9,7 +9,7 @@ import { queueMetaPurchase } from "@/server/conversions/meta";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { Tx } from "@/server/db";
 import { carts, cartItems, coupons, customers, orderEvents, orderItems, orders, type PaymentMethod, type PersonData } from "@/server/db/schema";
-import { CartError, loadCartView, priceCartById, sweepExpiredItems, type Cart } from "@/server/cart/service";
+import { itemDetails, CartError, loadCartView, priceCartById, sweepExpiredItems, type Cart } from "@/server/cart/service";
 import { money } from "@/server/pricing/money";
 import { getSettings } from "@/server/settings";
 import { getAdapter } from "@/server/suppliers/registry";
@@ -84,7 +84,7 @@ async function revalidateItems(tx: Tx, cart: Cart) {
       changed.push(it.title);
       continue;
     }
-    const details = { ...q.details, paxRules: q.paxRules };
+    const details = await itemDetails(tx, q);
     const priceChanged =
       linesSignature(q.lines) !== linesSignature(it.lines) ||
       q.currency !== it.costCurrency ||
@@ -198,6 +198,7 @@ export async function placeOrder(tx: Tx, input: PlaceOrderInput) {
       payerData: input.payer,
       travelers: input.travelers,
       specialRequests: input.specialRequests?.trim().slice(0, 500) || null,
+      extras: freshCart.extras,
       totalCostBrl: money(t.costBrl),
       totalSubrinhoMargin: money(t.subrinhoMargin),
       totalNetSubrinho: money(t.netSubrinho),

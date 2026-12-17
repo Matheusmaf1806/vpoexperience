@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { CalendarDays, CircleCheck, Loader2, ShoppingBag, Trash2, Users, X } from "lucide-react";
 import { cn } from "@/components/ui";
+import { Photo } from "./photo";
 import { crossSellAction, miniCartAction, removeMiniCartItemAction, type MiniCart } from "../actions";
 import type { CrossSell } from "../_lib/cross-sell";
 import { OPEN_CART_EVENT, openCartDrawer } from "./cart-events";
@@ -172,7 +173,7 @@ export function CartDrawer({
 
           {added && cart && items.length > 0 && (
             <p className="mx-6 mb-3 flex items-center gap-2 rounded-2xl bg-success/10 px-4 py-3 text-[14px] font-semibold text-success" role="status">
-              <CircleCheck className="h-4 w-4 shrink-0" aria-hidden /> Adicionado com o preço confirmado pelo fornecedor.
+              <CircleCheck className="h-4 w-4 shrink-0" aria-hidden /> Adicionado, com preço e disponibilidade confirmados.
             </p>
           )}
           {cart && cart.removed > 0 && (
@@ -214,9 +215,8 @@ export function CartDrawer({
               <ul className="divide-y divide-line">
                 {items.map((i) => (
                   <li key={i.id} className={cn("flex gap-3 py-4 transition-opacity", removing === i.id && "opacity-40")}>
-                    <div className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-surface">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {i.imageUrl && <img src={i.imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                    <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-surface">
+                      <Photo src={i.imageUrl} alts={i.imageAlts} sizes="80px" className="object-cover" />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">{i.category}</p>

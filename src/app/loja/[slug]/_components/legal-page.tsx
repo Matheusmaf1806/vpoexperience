@@ -7,6 +7,7 @@ export function LegalPage({ doc, base }: { doc: LegalDoc; base: string }) {
     { href: `${base}/termos`, label: "Termos de uso" },
     { href: `${base}/privacidade`, label: "Privacidade" },
     { href: `${base}/cancelamento`, label: "Cancelamento e reembolso" },
+    { href: `${base}/faq`, label: "Perguntas frequentes" },
   ];
   return (
     <main className="mx-auto max-w-3xl px-4 py-12 sm:py-16">
@@ -22,7 +23,7 @@ export function LegalPage({ doc, base }: { doc: LegalDoc; base: string }) {
       <p className="mt-6 text-[17px] leading-relaxed text-ink">{doc.intro}</p>
       <div className="mt-10 space-y-9">
         {doc.sections.map((s) => (
-          <section key={s.title}>
+          <section key={s.title} id={s.id} className="scroll-mt-32">
             <h2 className="text-xl font-semibold text-ink">{s.title}</h2>
             {s.paragraphs.map((p, i) => (
               <p key={i} className="mt-3 text-[15px] leading-relaxed text-ink/80">
