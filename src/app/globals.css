@@ -3,7 +3,7 @@
 /* Fontes opcionais do white-label (o navegador só baixa a que estiver em uso) */
 @import "@fontsource-variable/manrope";
 @import "@fontsource-variable/nunito";
-@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/fraunces/opsz.css";
 
 /*
  * VPO Experience — sistema visual
@@ -805,5 +805,287 @@ dialog::backdrop {
   .vpo-print-lines path {
     animation: none;
     stroke-dashoffset: 0;
+  }
+}
+
+/* ───────────── Luxury: a linha de casas especiais tem página própria, escura e com serifa ───────────── */
+.lux-serif {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-weight: 300;
+  font-optical-sizing: auto;
+  letter-spacing: -0.025em;
+}
+/* as fotos das administradoras são muito claras: um pouco mais de contraste e calor */
+.lux-photo {
+  filter: brightness(0.9) contrast(1.06) saturate(1.04) sepia(0.08);
+}
+.lux-btn {
+  background: #e9cfa3;
+  color: #17110b;
+  height: 3.25rem;
+  transition: background-color 0.5s ease;
+}
+.lux-btn:hover {
+  background: #fff6e6;
+}
+.lux :focus-visible {
+  outline-color: #e9cfa3;
+}
+
+/* abertura: a sala aparece como uma porta que se abre */
+@keyframes lux-open {
+  from {
+    clip-path: inset(14% 34% 14% 34%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lux-wipe {
+  from {
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lux-pan-a {
+  from {
+    transform: scale(1.16) translate3d(1.6%, 0, 0);
+  }
+  to {
+    transform: scale(1.04) translate3d(-1%, 0, 0);
+  }
+}
+@keyframes lux-pan-b {
+  from {
+    transform: scale(1.04) translate3d(1.2%, 0, 0);
+  }
+  to {
+    transform: scale(1.16) translate3d(-1.2%, 0, 0);
+  }
+}
+@keyframes lux-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+.lux-open {
+  animation: lux-open 2s cubic-bezier(0.76, 0, 0.18, 1) both;
+}
+.lux-wipe {
+  animation: lux-wipe 1.7s cubic-bezier(0.76, 0, 0.18, 1) both;
+}
+.lux-pan-a,
+.lux-pan-b {
+  animation: lux-pan-a 10s cubic-bezier(0.25, 0.5, 0.4, 1) both;
+  will-change: transform;
+}
+.lux-pan-b {
+  animation-name: lux-pan-b;
+}
+.lux-hero[data-paused] :is(.lux-pan-a, .lux-pan-b) {
+  animation-play-state: paused;
+}
+.lux-hero[data-waiting] :is(.lux-open, .lux-pan-a) {
+  animation-play-state: paused;
+}
+.lux-line {
+  transform-origin: left;
+  animation: lux-line linear both;
+}
+
+/* destaques: --in (0→1) a casa sobe; --out (0→1) a próxima a cobre (lux-stage.tsx) */
+.lux-panel {
+  clip-path: inset(calc((1 - var(--in, 1)) * 100%) 0 0 0);
+}
+.lux-panel-photo {
+  transform: translate3d(0, calc((1 - var(--in, 1)) * 22% - var(--out, 0) * 12%), 0) scale(calc(1.04 + (1 - var(--in, 1)) * 0.16 + var(--out, 0) * 0.06));
+  will-change: transform;
+}
+.lux-panel-shade {
+  opacity: calc(var(--out, 0) * 0.75);
+}
+.lux-panel-inset {
+  transform: translate3d(0, calc((1 - var(--in, 1)) * 60%), 0);
+  clip-path: inset(0 0 calc((1 - var(--in, 1)) * 100%) 0);
+}
+
+/* coleção: o quadro se abre de baixo para cima e a foto assenta dentro dele */
+.lux-frame {
+  clip-path: inset(0);
+  transition: clip-path 1.5s cubic-bezier(0.76, 0, 0.18, 1);
+}
+.lux-frame-in {
+  transition: transform 2.1s cubic-bezier(0.16, 0.8, 0.2, 1);
+}
+[data-lux="closed"] .lux-frame {
+  clip-path: inset(100% 0 0 0);
+  transition: none;
+}
+[data-lux="closed"] .lux-frame-in {
+  transform: scale(1.28);
+  transition: none;
+}
+.lux-under {
+  background: linear-gradient(#e9cfa3, #e9cfa3) no-repeat 0 100% / 0 1px;
+  transition: background-size 0.9s cubic-bezier(0.76, 0, 0.18, 1);
+}
+.group:hover .lux-under {
+  background-size: 100% 1px;
+}
+
+/* passeio pela casa: o ambiente sobe sobre o anterior (desce quando a pessoa volta) */
+@keyframes lux-rise {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lux-fall {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes lux-settle {
+  from {
+    transform: scale(1.16);
+  }
+  to {
+    transform: scale(1.02);
+  }
+}
+.lux-rise {
+  animation: lux-rise 1.25s cubic-bezier(0.76, 0, 0.18, 1) both;
+}
+.lux-fall {
+  animation: lux-fall 1.25s cubic-bezier(0.76, 0, 0.18, 1) both;
+}
+.lux-settle {
+  animation: lux-settle 3.2s cubic-bezier(0.16, 0.8, 0.2, 1) both;
+}
+
+/* peças comuns (calendário, reserva, extras) dentro da página Luxury: tons escuros, cantos retos */
+.lux-dark {
+  --color-muted: rgba(246, 239, 230, 0.62);
+  --color-line: rgba(255, 255, 255, 0.12);
+  --color-surface: rgba(255, 255, 255, 0.08);
+  /* a cor da agência vira dourado aqui dentro */
+  --theme-ink: #f6efe6;
+  --theme-brand: #e9cfa3;
+  --theme-brand-fg: #17110b;
+  --theme-brand-ink: #e9cfa3;
+  color: #f6efe6;
+}
+.lux-dark :is([class*="rounded-["], .rounded-2xl, .rounded-xl) {
+  border-radius: 2px;
+}
+.lux-dark .bg-white {
+  background: rgba(255, 255, 255, 0.045);
+  --tw-ring-color: rgba(255, 255, 255, 0.14);
+}
+.lux-dark .bg-white.shadow-xl {
+  background: #221c17;
+}
+.lux-dark :is(.ring-black\/10, .ring-black\/15) {
+  --tw-ring-color: rgba(255, 255, 255, 0.18);
+}
+.lux-dark :is(.border-black\/10, .border-r) {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.lux-dark .bg-\[\#f6f4f1\] {
+  background: rgba(255, 255, 255, 0.06);
+}
+.lux-dark :is(.bg-ink, .bg-accent) {
+  background: #e9cfa3;
+  color: #17110b;
+}
+.lux-dark .bg-ink :is(.text-accent, .text-white\/60) {
+  color: rgba(23, 17, 11, 0.75);
+}
+.lux-dark .bg-ink .bg-accent {
+  background: #17110b;
+  color: #e9cfa3;
+}
+.lux-dark button.text-ink:not(.bg-ink):not(:disabled):hover {
+  background-color: rgba(255, 255, 255, 0.09);
+}
+.lux-dark button.vpo-link.text-ink:hover {
+  background-color: transparent;
+}
+.lux-dark .from-\[\#f6f4f1\] {
+  --tw-gradient-from: #0c0a09;
+}
+.lux-booking > div {
+  background: #15110e;
+  box-shadow: 0 0 0 1px rgba(233, 207, 163, 0.28);
+}
+.lux-booking > div > svg {
+  display: none;
+}
+.lux-booking button[aria-label] {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6efe6;
+}
+.lux-booking .bg-emerald-50 {
+  padding-inline: 0;
+  background: none;
+  color: #e9cfa3;
+  font-weight: 500;
+}
+.lux-booking .text-\[1\.75rem\] {
+  font-family: "Fraunces Variable", Georgia, serif;
+  font-size: 2.1rem;
+  font-weight: 300;
+}
+.lux-booking button[type="submit"],
+.lux-mobile-bar .bg-accent {
+  border-radius: 0;
+}
+.lux-mobile-bar > div {
+  background: rgba(12, 10, 9, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* barra de filtros (a mesma da lista) em versão escura */
+.lux-bar > .sticky {
+  background: rgba(12, 10, 9, 0.86);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+.lux-bar > .sticky .text-muted {
+  color: rgba(255, 255, 255, 0.6);
+}
+.lux-bar > .sticky .bg-white {
+  background: rgba(255, 255, 255, 0.07);
+  color: #f6efe6;
+  --tw-ring-color: rgba(255, 255, 255, 0.14);
+}
+.lux-bar > .sticky .text-ink\/70,
+.lux-bar > .sticky .text-ink\/60 {
+  color: rgba(246, 239, 230, 0.65);
+}
+.lux-bar > .sticky .bg-ink {
+  background: #e9cfa3;
+  color: #17110b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lux-open,
+  .lux-wipe,
+  .lux-pan-a,
+  .lux-pan-b,
+  .lux-line,
+  .lux-rise,
+  .lux-fall,
+  .lux-settle {
+    animation: none !important;
   }
 }

@@ -6,7 +6,7 @@ import { suppliers, type Category } from "@/server/db/schema";
 import { quoteDisplayPrice, type PricingContext } from "@/server/pricing/cart-pricing";
 import { mediaUrl, mediaUrls } from "@/server/media";
 import { houseCovers, houseRooms } from "@/server/house-photos";
-import { luxurySet } from "@/server/luxury";
+import { insidePhotos, luxuryPick, luxurySet } from "@/server/luxury";
 import { stripSupplierMentions, stripSupplierMentionsList } from "@/lib/supplier-names";
 import { noEmDash } from "@/lib/text";
 import { adaptersFor, getAdapter } from "@/server/suppliers/registry";
@@ -24,7 +24,7 @@ export type DisplayPrice = { pix: Decimal; installment: Decimal; plan: Installme
 export type Reveal = { supplier: boolean; commission: boolean };
 const NO_REVEAL: Reveal = { supplier: false, commission: false };
 /** revealSupplier: nome do fornecedor, só quando Reveal.supplier (equipe VPO). */
-export type PricedSummary = ProductSummary & { price: DisplayPrice; offers: number; revealSupplier?: string; /** Fotos reserva (a tela troca sozinha se a principal falhar). */ imageAlts?: string[]; /** Está na lista Luxury da VPO. */ luxury?: boolean };
+export type PricedSummary = ProductSummary & { price: DisplayPrice; offers: number; revealSupplier?: string; /** Fotos reserva (a tela troca sozinha se a principal falhar). */ imageAlts?: string[]; /** Está na lista Luxury da VPO. */ luxury?: boolean; /** Fotos de dentro da casa e a frase da página Luxury. */ lux?: { photos: string[]; line: string | null; stage: number } };
 export type PricedOption = OfferOption & { supplierCode: string; productId: string; price: DisplayPrice | null; revealSupplier?: string };
 /** price = null quando o produto existe mas não há disponibilidade para os parâmetros (ex.: hotel lotado). */
 export type PricedDetail = Omit<ProductDetail, "options"> & { price: DisplayPrice | null; options: PricedOption[] };
@@ -200,7 +200,13 @@ async function priceReference(tx: Tx, ctx: PricingContext, list: ProductSummary[
 async function houseExtras(tx: Tx) {
   const [covers, isLuxury] = await Promise.all([houseCovers(tx), luxurySet(tx)]);
   const photos = housePhotosFor(covers);
-  return (p: ProductSummary) => ({ ...photos(p), luxury: isLuxury(p.supplierCode, p.productId) });
+  return (p: ProductSummary) => {
+    const luxury = isLuxury(p.supplierCode, p.productId);
+    if (!luxury) return { ...photos(p), luxury };
+    const pick = luxuryPick(p.productId);
+    const inside = mediaUrls(pick?.photos ?? insidePhotos(covers(p.supplierCode, p.productId)?.rooms));
+    return { ...photos(p), luxury, lux: { photos: inside, line: pick?.line ?? null, stage: pick?.stage ?? 0 } };
+  };
 }
 
 function housePhotosFor(covers: Awaited<ReturnType<typeof houseCovers>>) {

@@ -46,7 +46,7 @@ async function load(tx: Tx): Promise<Map<string, Entry>> {
 }
 
 /** Capa (fachada) e fotos reserva de cada casa; `null` se ainda não processada. */
-export async function houseCovers(tx: Tx): Promise<(supplierCode: string, productId: string) => { cover: string | null; alts: string[] } | null> {
+export async function houseCovers(tx: Tx): Promise<(supplierCode: string, productId: string) => Entry | null> {
   const data = await load(tx);
   return (s, p) => data.get(key(s, p)) ?? null;
 }

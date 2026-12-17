@@ -13,6 +13,7 @@ import { storeInsight } from "./_lib/insight";
 import { HouseSearch } from "./_components/house-search";
 import { HeroVideo } from "./_components/hero-video";
 import { parseSearch } from "./_components/search-params";
+import { LuxCollection, staged } from "./_components/luxury-view";
 import { Photo } from "./_components/photo";
 import { applyHouseFilters, communitiesOf, countBy, parseHouseFilters } from "./_lib/houses";
 import { brl } from "@/lib/format";
@@ -82,7 +83,10 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
   ].map((b) => ({ ...b, count: all.filter((p) => (p.house?.bedrooms ?? 0) >= b.min && (p.house?.bedrooms ?? 0) <= b.max).length }));
   const [settings, ownVideo] = await Promise.all([getSettings(db), getHomeVideo(db)]);
   const video = ownVideo.url ? ownVideo : DEFAULT_HOME_VIDEO;
-  const luxury = ranked.filter((p) => p.luxury).slice(0, 3);
+  const luxury = (() => {
+    const lux = ranked.filter((p) => p.luxury);
+    return [...staged(lux), ...lux.filter((p) => !p.lux?.stage)].slice(0, 2);
+  })();
   const pix = paymentProvider().pixAvailable;
   const subtitle = noEmDash(store.heroSubtitle?.trim()) || SUBTITLE;
 
@@ -179,32 +183,18 @@ export default async function StoreHome({ params }: { params: Promise<{ slug: st
 
       {/* ───────── Luxury ───────── */}
       {luxury.length > 0 && (
-        <section className="mt-32 bg-ink py-24 text-white sm:mt-40 sm:py-32">
-          <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
-            <div className="mb-12 flex flex-wrap items-end justify-between gap-6" data-rise>
+        <section className="lux mt-32 bg-[#0c0a09] py-24 text-[#f6efe6] sm:mt-40 sm:py-36">
+          <div className="mx-auto max-w-[1560px] px-5 sm:px-10">
+            <div className="mb-16 flex flex-wrap items-end justify-between gap-8 sm:mb-24">
               <div>
-                <p className="text-[12px] font-medium uppercase tracking-[0.28em] text-[#f3d9b1]">Luxury</p>
-                <h2 className="mt-4 max-w-2xl text-[clamp(2.2rem,4.6vw,4rem)] font-light leading-[0.98] tracking-[-0.045em]">Para quando a casa também é o destino.</h2>
+                <p className="text-[15px] text-[#e9cfa3]">VPO Luxury</p>
+                <h2 className="lux-serif mt-4 max-w-[16ch] text-balance text-[clamp(2.5rem,5.4vw,5.25rem)] leading-[1.02]">Para quando a casa também é o destino.</h2>
               </div>
-              <Link href={`${base}/luxury`} className="inline-flex h-12 items-center rounded-full bg-white px-6 text-[14px] font-medium text-ink transition hover:bg-white/90">
-                Ver a seleção Luxury →
+              <Link href={`${base}/luxury`} className="lux-btn inline-flex items-center px-8 text-[15px] font-medium">
+                Ver a coleção
               </Link>
             </div>
-            <div className="grid gap-5 sm:grid-cols-3">
-              {luxury.map((p) => (
-                <Link key={productRef(p.supplierCode, p.productId)} href={`${base}/casas/${productRef(p.supplierCode, p.productId)}`} data-rise className="group relative block aspect-[3/4] overflow-hidden rounded-[1.75rem] bg-white/5">
-                  <Photo src={p.imageUrl} alts={p.imageAlts} sizes="(min-width: 640px) 33vw, 100vw" className="object-cover transition duration-[1.6s] group-hover:scale-[1.06]" />
-                  <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-transparent" />
-                  <div className="absolute inset-x-6 bottom-6">
-                    <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[#f3d9b1]">{p.house?.community}</p>
-                    <p className="mt-2 text-[clamp(1.3rem,1.9vw,1.8rem)] font-light leading-[1.1] tracking-[-0.03em]">{p.title}</p>
-                    <p className="mt-2 text-[13px] text-white/65">
-                      {p.house?.bedrooms} quartos, até {p.house?.maxGuests} hóspedes
-                    </p>
-                  </div>
-                </Link>
-              ))}
-            </div>
+            <LuxCollection houses={luxury} hrefOf={(p) => `${base}/casas/${productRef(p.supplierCode, p.productId)}`} />
           </div>
         </section>
       )}

@@ -22,9 +22,12 @@ import { HouseMapView } from "./house-map-view";
 import { HouseSearch } from "./house-search";
 import { AutoRefresh } from "./auto-refresh";
 import { MobileSearchToggle } from "./search-toggle";
+import { LuxHouse, LuxuryView } from "./luxury-view";
 import { applyHouseFilters, communitiesOf, countBy, filtersQuery, houseFacets, matchesHouse, parseHouseFilters } from "../_lib/houses";
 
 const PAGE_SIZE = 24;
+/** A seleção Luxury é curta: cabe inteira em uma página. */
+const LUXURY_PAGE = 60;
 /** "R$ 2.405" (pino do mapa). */
 const brlShort = (v: { toNumber(): number }) => `R$ ${Math.round(v.toNumber()).toLocaleString("pt-BR")}`;
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" }).replace(".", "");
@@ -79,9 +82,10 @@ export async function HouseList({ slug, raw, luxury = false }: { slug: string; r
 
   const filtered = applyHouseFilters(all, f, nights || 1);
   pending = filtered.filter((p) => p.house?.pricing).length;
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const size = luxury ? LUXURY_PAGE : PAGE_SIZE;
+  const pages = Math.max(1, Math.ceil(filtered.length / size));
   const page = Math.min(pages, f.pagina);
-  const shown = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const shown = filtered.slice((page - 1) * size, page * size);
 
   const keepDates: Record<string, string> = dated ? { checkin: d.checkin, checkout: d.checkout } : {};
   if (raw.adultos || dated) keepDates.adultos = String(d.adultos);
@@ -109,45 +113,7 @@ export async function HouseList({ slug, raw, luxury = false }: { slug: string; r
     />
   );
 
-  return (
-    <main>
-      {pending > 0 && <AutoRefresh seconds={8} />}
-      <section className="relative isolate overflow-hidden bg-ink text-white">
-        <VpoPrintLines opacity={0.22} className="pointer-events-none absolute -right-16 top-1/2 -z-10 h-[170%] w-auto -translate-y-1/2" />
-        <div className={`mx-auto max-w-[1440px] px-5 sm:px-10 ${f.view === "mapa" ? "pb-6 pt-8 sm:pb-8 sm:pt-10" : "pb-10 pt-12 sm:pb-12 sm:pt-16"}`}>
-          <p data-enter className={`text-[12px] font-medium uppercase tracking-[0.28em] ${luxury ? "text-[#f3d9b1]" : "text-white/50"}`}>
-            {luxury ? "Seleção Luxury · " : ""}
-            {`${filtered.length.toLocaleString("pt-BR")} casa${filtered.length === 1 ? "" : "s"}${dated ? ` livre${filtered.length === 1 ? "" : "s"} nas suas datas` : community ? ` · ${community.place}` : luxury ? "" : " de temporada"}`}
-          </p>
-          <h1 className="mt-4 text-[clamp(2.4rem,5.4vw,4.75rem)] font-light leading-[0.95] tracking-[-0.05em]">
-            {community ? (
-              <span className="text-accent">{community.name}</span>
-            ) : luxury ? (
-              <>
-                O melhor de Orlando, <span className="text-accent">escolhido a dedo.</span>
-              </>
-            ) : (
-              <>
-                Casas em <span className="text-accent">{f.regiao || "Orlando"}</span>
-              </>
-            )}
-          </h1>
-          <p data-enter style={{ "--d": "150ms" } as React.CSSProperties} className={`mt-4 max-w-xl text-[16px] text-white/60 ${f.view === "mapa" ? "hidden" : ""}`}>
-            {dated
-              ? `${shortDate(d.checkin)} a ${shortDate(d.checkout)} · ${nights} noite${nights > 1 ? "s" : ""} · ${guests} hóspede${guests > 1 ? "s" : ""}. Preço com tudo incluído.`
-              : luxury
-                ? "As casas mais especiais da nossa seleção, para viagens que merecem mais. Escolha as datas para ver o preço total."
-                : "Escolha as datas para ver o preço total de cada casa, com tudo incluído."}
-          </p>
-          <div className={f.view === "mapa" ? "mt-6" : "mt-8"} data-enter style={{ "--d": "220ms" } as React.CSSProperties}>
-            <MobileSearchToggle summary={dated ? `${shortDate(d.checkin)} a ${shortDate(d.checkout)}` : "Escolha as datas"} detail={`${guests} hóspede${guests > 1 ? "s" : ""}`}>
-              {search}
-            </MobileSearchToggle>
-          </div>
-        </div>
-      </section>
-
-      <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
+  const filters = (
         <HouseFilters
           base={base}
           store={sb}
@@ -166,20 +132,18 @@ export async function HouseList({ slug, raw, luxury = false }: { slug: string; r
             ) : null
           }
         />
-
-        <div className="pt-10">
-          {failure ? (
-            <Alert tone="warning">{failure}</Alert>
-          ) : filtered.length === 0 ? (
+  );
+  const empty = (
             <div className="flex flex-col items-center py-20 text-center">
               <VpoPrint className="h-16 w-auto opacity-40" />
-              <p className="mt-6 text-2xl font-light tracking-[-0.03em] text-ink">{f.casa ? `Nenhuma casa encontrada para “${f.casa}”.` : "Nenhuma casa com esses filtros."}</p>
-              <p className="mt-2 max-w-md text-[15px] text-muted">{f.casa ? "Confira o número ou o nome da rua, ou tire os outros filtros." : "Tente outras datas, menos quartos ou tire algum filtro."}</p>
+              <p className="mt-6 text-2xl font-light tracking-[-0.03em] text-current">{f.casa ? `Nenhuma casa encontrada para “${f.casa}”.` : "Nenhuma casa com esses filtros."}</p>
+              <p className="mt-2 max-w-md text-[15px] opacity-65">{f.casa ? "Confira o número ou o nome da rua, ou tire os outros filtros." : "Tente outras datas, menos quartos ou tire algum filtro."}</p>
               <Link href={base} className="mt-6 inline-flex h-11 items-center rounded-full bg-ink px-6 text-[14px] font-medium text-white transition hover:bg-ink-2">
                 Ver todas
               </Link>
             </div>
-          ) : f.view === "mapa" ? (
+  );
+  const map = f.view === "mapa" && (
             <HouseMapView
               points={filtered.flatMap((p) =>
                 p.house?.coordinates
@@ -193,16 +157,88 @@ export async function HouseList({ slug, raw, luxury = false }: { slug: string; r
                         title: p.title,
                         sub: `${p.house.bedrooms} quartos · até ${p.house.maxGuests} hóspedes${p.house.privatePool ? " · piscina" : ""}`,
                         href: houseHref(p),
-                        image: p.imageUrl,
+                        image: (luxury && p.lux?.photos[0]) || p.imageUrl,
                         imageAlts: p.imageAlts,
                       },
                     ]
                   : [],
               )}
               cards={Object.fromEntries(
-                filtered.map((p) => [p.productId, <HouseCard key={p.productId} p={p} href={houseHref(p)} nights={dated ? nights : undefined} sizes="(min-width: 1280px) 22vw, 40vw" />]),
+                filtered.map((p) => [p.productId, luxury ? <LuxHouse key={p.productId} p={p} href={houseHref(p)} nights={dated ? nights : undefined} stacked /> : <HouseCard key={p.productId} p={p} href={houseHref(p)} nights={dated ? nights : undefined} sizes="(min-width: 1280px) 22vw, 40vw" />]),
               )}
             />
+  );
+
+  if (luxury) {
+    const filtering = Object.keys(filtersQuery({ ...f, pagina: 1 })).length > 0;
+    return (
+      <>
+        {pending > 0 && <AutoRefresh seconds={8} />}
+        <LuxuryView
+          showcase={showcase}
+          houses={shown}
+          hrefOf={houseHref}
+          nights={dated ? nights : undefined}
+          compact={dated || filtering}
+          subtitle={
+            dated
+              ? `${shortDate(d.checkin)} a ${shortDate(d.checkout)}, ${nights} noite${nights > 1 ? "s" : ""}, ${guests} hóspede${guests > 1 ? "s" : ""}. ${filtered.length} casa${filtered.length === 1 ? " livre" : "s livres"}, com o preço total.`
+              : "As casas mais especiais da nossa seleção. Escolha as datas para ver o preço total."
+          }
+          search={
+            <MobileSearchToggle summary={dated ? `${shortDate(d.checkin)} a ${shortDate(d.checkout)}` : "Escolha as datas"} detail={`${guests} hóspede${guests > 1 ? "s" : ""}`}>
+              {search}
+            </MobileSearchToggle>
+          }
+          filters={filters}
+        >
+          {failure ? <Alert tone="warning">{failure}</Alert> : filtered.length === 0 ? empty : map || undefined}
+        </LuxuryView>
+      </>
+    );
+  }
+
+  return (
+    <main>
+      {pending > 0 && <AutoRefresh seconds={8} />}
+      <section className="relative isolate overflow-hidden bg-ink text-white">
+        <VpoPrintLines opacity={0.22} className="pointer-events-none absolute -right-16 top-1/2 -z-10 h-[170%] w-auto -translate-y-1/2" />
+        <div className={`mx-auto max-w-[1440px] px-5 sm:px-10 ${f.view === "mapa" ? "pb-6 pt-8 sm:pb-8 sm:pt-10" : "pb-10 pt-12 sm:pb-12 sm:pt-16"}`}>
+          <p data-enter className="text-[12px] font-medium uppercase tracking-[0.28em] text-white/50">
+            {`${filtered.length.toLocaleString("pt-BR")} casa${filtered.length === 1 ? "" : "s"}${dated ? ` livre${filtered.length === 1 ? "" : "s"} nas suas datas` : community ? ` · ${community.place}` : " de temporada"}`}
+          </p>
+          <h1 className="mt-4 text-[clamp(2.4rem,5.4vw,4.75rem)] font-light leading-[0.95] tracking-[-0.05em]">
+            {community ? (
+              <span className="text-accent">{community.name}</span>
+            ) : (
+              <>
+                Casas em <span className="text-accent">{f.regiao || "Orlando"}</span>
+              </>
+            )}
+          </h1>
+          <p data-enter style={{ "--d": "150ms" } as React.CSSProperties} className={`mt-4 max-w-xl text-[16px] text-white/60 ${f.view === "mapa" ? "hidden" : ""}`}>
+            {dated
+              ? `${shortDate(d.checkin)} a ${shortDate(d.checkout)} · ${nights} noite${nights > 1 ? "s" : ""} · ${guests} hóspede${guests > 1 ? "s" : ""}. Preço com tudo incluído.`
+              : "Escolha as datas para ver o preço total de cada casa, com tudo incluído."}
+          </p>
+          <div className={f.view === "mapa" ? "mt-6" : "mt-8"} data-enter style={{ "--d": "220ms" } as React.CSSProperties}>
+            <MobileSearchToggle summary={dated ? `${shortDate(d.checkin)} a ${shortDate(d.checkout)}` : "Escolha as datas"} detail={`${guests} hóspede${guests > 1 ? "s" : ""}`}>
+              {search}
+            </MobileSearchToggle>
+          </div>
+        </div>
+      </section>
+
+      <div className="mx-auto max-w-[1440px] px-5 sm:px-10">
+        {filters}
+
+        <div className="pt-10">
+          {failure ? (
+            <Alert tone="warning">{failure}</Alert>
+          ) : filtered.length === 0 ? (
+            empty
+          ) : f.view === "mapa" ? (
+            map
           ) : (
             <>
               <div className="grid gap-x-6 gap-y-14 sm:grid-cols-2 xl:grid-cols-3">

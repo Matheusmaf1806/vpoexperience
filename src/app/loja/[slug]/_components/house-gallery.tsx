@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Photo } from "./photo";
 import { ArrowLeft, ChevronLeft, ChevronRight, Grid2x2, X } from "lucide-react";
 import { VpoPrint } from "@/components/brand";
+import { LuxRooms } from "./lux-rooms";
 
 export type GalleryPhoto = { url: string; caption?: string | null; room?: string };
 type Section = { k: string; label: string; photos: { p: GalleryPhoto; i: number }[] };
@@ -23,6 +24,7 @@ export function HouseGallery({
   rooms = {},
   order = [],
   notes = {},
+  visit,
 }: {
   photos: GalleryPhoto[];
   title: string;
@@ -32,6 +34,8 @@ export function HouseGallery({
   order?: string[];
   /** texto extra por ambiente (ex.: as camas de cada quarto) */
   notes?: Record<string, string[]>;
+  /** casa Luxury: no lugar do mosaico, um passeio em tela cheia por estes ambientes */
+  visit?: { room: string; url: string }[];
 }) {
   // foto que a administradora tirou do ar sai da galeria (em vez de ficar um quadro vazio)
   const [broken, setBroken] = useState<string[]>([]);
@@ -114,6 +118,15 @@ export function HouseGallery({
     setTour(true);
     if (k) requestAnimationFrame(() => requestAnimationFrame(() => jump(k, false)));
   };
+  // outro botão da página pode abrir a galeria (lux-rooms.tsx › OpenTour)
+  useEffect(() => {
+    const on = () => {
+      setOpen(null);
+      setTour(true);
+    };
+    window.addEventListener("vpo:tour", on);
+    return () => window.removeEventListener("vpo:tour", on);
+  }, []);
   const close = () => {
     setOpen(null);
     setTour(false);
@@ -123,65 +136,75 @@ export function HouseGallery({
 
   // mosaico: capa + a primeira foto de cada ambiente (variedade), até 5
   const firsts = sections.filter((s) => s.k !== "info").map((s) => s.photos[0]);
-  const coverIdx = 0;
-  const extra = [...firsts.filter((x) => x.i !== coverIdx), ...flat.map((p, i) => ({ p, i })).filter((x) => x.i !== coverIdx && !firsts.includes(x))];
-  const tiles = [{ p: flat[coverIdx], i: coverIdx }, ...extra].slice(0, photos.length >= 5 ? 5 : photos.length >= 3 ? 3 : 1);
+  const extra = [...firsts, ...flat.map((p, i) => ({ p, i }))].filter((x, k, a) => x.i !== 0 && a.findIndex((y) => y.i === x.i) === k);
+  const tiles = [{ p: flat[0], i: 0 }, ...extra].slice(0, photos.length >= 5 ? 5 : photos.length >= 3 ? 3 : 1);
   const labeled = sections.length > 1;
+
+  const stops = (visit ?? []).flatMap((v) => {
+    const sec = sections.find((x) => x.k === v.room);
+    return sec && !broken.includes(v.url) ? [{ k: v.room, label: sec.label, src: v.url, count: sec.photos.length }] : [];
+  });
 
   return (
     <>
-      <div className={`relative grid h-[48vh] min-h-[300px] gap-2 overflow-hidden rounded-[2rem] sm:h-[64vh] ${tiles.length >= 5 ? "sm:grid-cols-4 sm:grid-rows-2" : tiles.length >= 3 ? "sm:grid-cols-3 sm:grid-rows-2" : ""}`}>
-        {tiles.map(({ p, i }, t) => (
-          <button
-            key={p.url}
-            type="button"
-            onClick={() => (t === 0 ? setOpen(i) : openTour(sectionOf[i]?.k))}
-            data-enter
-            style={{ "--d": `${100 + t * 80}ms` } as React.CSSProperties}
-            className={`group relative overflow-hidden bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${t === 0 && tiles.length >= 3 ? "sm:col-span-2 sm:row-span-2" : ""} ${t > 0 ? "max-sm:hidden" : ""}`}
-            aria-label={t === 0 ? `Abrir foto 1 de ${n}` : `Ver fotos: ${sectionOf[i]?.label}`}
-          >
-            <Photo
-              src={p.url}
-              onFail={() => drop(p.url)}
-              alt={t === 0 ? title : (sectionOf[i]?.label ?? "")}
-              priority={t === 0}
-              quality={t === 0 ? 85 : 75}
-              sizes={t === 0 ? "(min-width: 640px) 50vw, 100vw" : "25vw"}
-              className="vpo-zoom object-cover transition duration-[1.4s] ease-[cubic-bezier(0.2,0.7,0.2,1)] group-hover:scale-[1.05]"
-            />
-            <span className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 transition duration-500 group-hover:opacity-100" aria-hidden />
-            {labeled && t > 0 && (
-              <span className="absolute bottom-3 left-3 rounded-full bg-black/40 px-3 py-1 text-[12px] font-medium text-white backdrop-blur-md transition duration-500 group-hover:bg-black/60">
-                {sectionOf[i]?.label}
-              </span>
+      {visit ? (
+        stops.length > 0 && <LuxRooms rooms={stops} onOpen={openTour} />
+      ) : (
+        <>
+          <div className={`relative grid h-[48vh] min-h-[300px] gap-2 overflow-hidden rounded-[2rem] sm:h-[64vh] ${tiles.length >= 5 ? "sm:grid-cols-4 sm:grid-rows-2" : tiles.length >= 3 ? "sm:grid-cols-3 sm:grid-rows-2" : ""}`}>
+            {tiles.map(({ p, i }, t) => (
+              <button
+                key={p.url}
+                type="button"
+                onClick={() => (t === 0 ? setOpen(i) : openTour(sectionOf[i]?.k))}
+                data-enter
+                style={{ "--d": `${100 + t * 80}ms` } as React.CSSProperties}
+                className={`group relative overflow-hidden bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${t === 0 && tiles.length >= 3 ? "sm:col-span-2 sm:row-span-2" : ""} ${t > 0 ? "max-sm:hidden" : ""}`}
+                aria-label={t === 0 ? `Abrir foto 1 de ${n}` : `Ver fotos: ${sectionOf[i]?.label}`}
+              >
+                <Photo
+                  src={p.url}
+                  onFail={() => drop(p.url)}
+                  alt={t === 0 ? title : (sectionOf[i]?.label ?? "")}
+                  priority={t === 0}
+                  quality={t === 0 ? 85 : 75}
+                  sizes={t === 0 ? "(min-width: 640px) 50vw, 100vw" : "25vw"}
+                  className="vpo-zoom object-cover transition duration-[1.4s] ease-[cubic-bezier(0.2,0.7,0.2,1)] group-hover:scale-[1.05]"
+                />
+                <span className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent opacity-0 transition duration-500 group-hover:opacity-100" aria-hidden />
+                {labeled && t > 0 && (
+                  <span className="absolute bottom-3 left-3 rounded-full bg-black/40 px-3 py-1 text-[12px] font-medium text-white backdrop-blur-md transition duration-500 group-hover:bg-black/60">
+                    {sectionOf[i]?.label}
+                  </span>
+                )}
+              </button>
+            ))}
+            {n > 1 && (
+              <button type="button" onClick={() => openTour()} className="absolute bottom-4 right-4 inline-flex h-11 items-center gap-2 rounded-full bg-white/90 px-5 text-[13px] font-medium text-ink shadow-lg backdrop-blur transition hover:bg-white">
+                <Grid2x2 className="h-4 w-4" /> Ver as {n} fotos
+              </button>
             )}
-          </button>
-        ))}
-        {n > 1 && (
-          <button type="button" onClick={() => openTour()} className="absolute bottom-4 right-4 inline-flex h-11 items-center gap-2 rounded-full bg-white/90 px-5 text-[13px] font-medium text-ink shadow-lg backdrop-blur transition hover:bg-white">
-            <Grid2x2 className="h-4 w-4" /> Ver as {n} fotos
-          </button>
-        )}
-      </div>
+          </div>
 
-      {/* ambientes (atalhos para o tour) */}
-      {labeled && (
-        <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0">
-          {sections.map((s) => (
-            <button
-              key={s.k}
-              type="button"
-              onClick={() => openTour(s.k)}
-              className="group inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white pl-1 pr-4 text-[13px] text-ink ring-1 ring-black/[0.07] transition hover:ring-black/20"
-            >
-              <span className="relative h-8 w-8 overflow-hidden rounded-full bg-ink">
-                <Photo src={s.photos[0].p.url} alt="" sizes="32px" quality={60} className="object-cover transition duration-500 group-hover:scale-110" />
-              </span>
-              {s.label} <span className="text-muted tabular">{s.photos.length}</span>
-            </button>
-          ))}
-        </div>
+          {/* ambientes (atalhos para o tour) */}
+          {labeled && (
+            <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:flex-wrap sm:px-0">
+              {sections.map((s) => (
+                <button
+                  key={s.k}
+                  type="button"
+                  onClick={() => openTour(s.k)}
+                  className="group inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-white pl-1 pr-4 text-[13px] text-ink ring-1 ring-black/[0.07] transition hover:ring-black/20"
+                >
+                  <span className="relative h-8 w-8 overflow-hidden rounded-full bg-ink">
+                    <Photo src={s.photos[0].p.url} alt="" sizes="32px" quality={60} className="object-cover transition duration-500 group-hover:scale-110" />
+                  </span>
+                  {s.label} <span className="text-muted tabular">{s.photos.length}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
       <dialog ref={dialog} onClose={close} onCancel={(e) => {

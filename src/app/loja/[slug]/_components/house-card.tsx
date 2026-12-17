@@ -23,7 +23,7 @@ export function LuxuryBadge({ className = "" }: { className?: string }) {
 }
 
 /**
- * Card de casa: foto vertical da fachada com os dados por cima, coração no canto e preço embaixo.
+ * Card de casa: foto vertical da fachada (nas casas Luxury, de dentro da casa) com os dados por cima, coração no canto e preço embaixo.
  * Sem datas (`house.fromNightly`), o preço é "a partir de … por noite"; casa livre ainda sem o total
  * (`house.pricing`) mostra a diária de referência enquanto o total é calculado.
  */
@@ -36,8 +36,8 @@ export function HouseCard({ p, href, nights, priority, sizes }: { p: PricedSumma
       <Link href={href} className="block focus-visible:outline-none">
         <div className="relative aspect-[4/5] overflow-hidden rounded-[1.75rem] bg-[#e9e4de] shadow-[0_30px_60px_-40px_rgba(11,11,12,0.6)] ring-offset-4 ring-offset-[#f6f4f1] transition duration-500 group-focus-within:ring-2 group-focus-within:ring-accent">
           <Photo
-            src={p.imageUrl}
-            alts={p.imageAlts}
+            src={p.lux?.photos[0] ?? p.imageUrl}
+            alts={p.lux?.photos[0] ? [p.imageUrl, ...(p.imageAlts ?? [])].filter((u): u is string => !!u) : p.imageAlts}
             priority={priority}
             sizes={sizes ?? "(min-width: 1280px) 30vw, (min-width: 640px) 48vw, 100vw"}
             className="object-cover transition duration-[1.6s] ease-[cubic-bezier(0.2,0.7,0.2,1)] group-hover:scale-[1.07]"
